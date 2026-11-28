@@ -126,3 +126,148 @@ If these functions only printed their results instead of returning them, their c
 For example, `print(cleaned_df)` would display the cleaned data but would not pass it to the next function. In contrast, `return cleaned_df` makes that DataFrame available for further processing.
 
 This helped me understand that `print()` is mainly for displaying information, whereas `return` is essential for connecting the stages of my reusable pipeline.
+
+## Session 8 – APIs and JSON
+
+### Task A – API Exploration
+
+#### Objective
+
+Explore a real-world public API before integrating it into the reusable data pipeline. The purpose is to understand HTTP responses, rate limits, JSON structures, nested dictionaries, lists and nullable fields before implementing automated data fetching.
+
+#### Selected API
+
+The GitHub REST API was selected because it provides real-world repository metadata, supports unauthenticated public requests and contains nested JSON structures suitable for practising data extraction and transformation.
+
+- API provider: GitHub
+- Endpoint: `https://api.github.com/orgs/pandas-dev/repos`
+- HTTP method: GET
+- Authentication: Not required for the initial public API request
+- Request timeout: 10 seconds
+- Query parameters: `per_page=10`, `page=1`
+- Exploration script: `explore_api.py`
+- Exploration date: 28 November 2026
+
+#### HTTP Response and Rate Limits
+
+The initial API request completed successfully.
+
+| Metric | Observed value |
+|---|---|
+| HTTP status code | 200 |
+| Rate limit | 60 |
+| Remaining requests | 59 |
+| Requests used | 1 |
+| Records retrieved | 10 |
+| Top-level response type | List |
+
+The script checks the HTTP status using `response.raise_for_status()` before parsing the JSON response. This prevents unsuccessful HTTP responses from being incorrectly processed as valid repository data.
+
+#### JSON Response Structure
+
+The API returns a top-level list containing repository dictionaries. Each dictionary represents a public repository belonging to the pandas-dev organisation.
+
+The first repository returned was `pandas-dev/pandas`.
+
+The response contains several Python data types after JSON parsing:
+
+| Data type | Example fields |
+|---|---|
+| String | name, full_name, visibility |
+| Integer | id, size, stargazers_count, forks_count |
+| Boolean | private, archived, disabled |
+| Dictionary | owner, license, permissions, custom_properties |
+| List | topics |
+| NoneType | mirror_url and nullable metadata fields |
+
+Because the response is a list rather than a dictionary, top-level dictionary keys were inspected at the individual repository-record level.
+
+#### Nested Dictionary Fields
+
+Four top-level fields containing dictionaries were identified across the ten repository records.
+
+| Field | Description |
+|---|---|
+| owner | Information about the repository owner |
+| license | Software licence information; may be null |
+| permissions | Repository access permissions |
+| custom_properties | Additional repository metadata |
+
+During data preparation, nested dictionaries will be flattened using `pandas.json_normalize()`. Relevant fields such as `owner.login` and `license.spdx_id` will be retained where appropriate, while unnecessary metadata will be excluded.
+
+#### List Fields
+
+The `topics` field was the only top-level list field identified across the sampled repository records.
+
+The pandas repository contained six topics:
+
+- alignment
+- data-analysis
+- data-science
+- flexible
+- pandas
+- python
+
+The proposed approach is to convert the topics list into a comma-separated string and create a numerical `topic_count` column.
+
+This preserves repository-level information without introducing duplicate repository rows.
+
+#### Nullable Fields
+
+All ten repository records were inspected to identify explicit null values.
+
+| Field | Null count | Total records | Null percentage |
+|---|---:|---:|---:|
+| description | 2 | 10 | 20% |
+| homepage | 6 | 10 | 60% |
+| language | 2 | 10 | 20% |
+| license | 4 | 10 | 40% |
+| mirror_url | 10 | 10 | 100% |
+
+No missing top-level dictionary keys were detected across the ten sampled records.
+
+However, the presence of a dictionary key does not guarantee that its value is usable. For example, the `language` key exists in every sampled record, but two repositories have an explicit null language value.
+
+Using `record.get("language", "Unknown")` does not replace an explicit null value. Therefore, `record.get("language") or "Unknown"` can be used to handle missing or null language values.
+
+#### Repository Summary
+
+| Repository | Language | Stars | Forks | Topic count |
+|---|---|---:|---:|---:|
+| pandas | Python | 50645 | 20727 | 6 |
+| pandas-governance | Unknown | 36 | 6 | 0 |
+| pandas-msgpack | Python | 25 | 19 | 3 |
+| pandas-compat | Python | 7 | 4 | 2 |
+| pandas-release | Python | 8 | 9 | 0 |
+| pandas-blog | Python | 8 | 0 | 0 |
+| .github | Unknown | 3 | 5 | 0 |
+| pandas-user-surveys | Jupyter Notebook | 9 | 4 | 0 |
+| pandas-dev-flaker | Python | 10 | 6 | 5 |
+| pandas-stubs | Python | 330 | 215 | 0 |
+
+These values represent a snapshot of the API response at the time of exploration and may change over time.
+
+#### Key Findings
+
+1. The API returns a list of repository dictionaries rather than a single top-level dictionary.
+2. Repository records contain nested dictionaries that require flattening before tabular analysis.
+3. Lists such as repository topics require an explicit transformation decision.
+4. Fields can be present in every record while still containing null values.
+5. Rate limit headers provide information that can help prevent excessive API requests.
+6. Repository statistics and metadata can change over time, making caching valuable during development.
+
+#### Running the Exploration Script
+
+From the repository root:
+
+```bash
+source venv/bin/activate
+cd projects/02-pipeline
+python explore_api.py
+```
+
+#### Task A Outcome
+
+The public GitHub API was successfully explored before implementing pipeline integration. The response structure, nested dictionaries, list fields, nullable fields and rate limit information were identified and documented.
+
+These findings provide the basis for implementing a reliable API fetch stage in Task B.
