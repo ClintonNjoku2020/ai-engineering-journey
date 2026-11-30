@@ -271,3 +271,262 @@ python explore_api.py
 The public GitHub API was successfully explored before implementing pipeline integration. The response structure, nested dictionaries, list fields, nullable fields and rate limit information were identified and documented.
 
 These findings provide the basis for implementing a reliable API fetch stage in Task B.
+
+### Task B – Build a Reusable API Fetch Stage
+
+#### Objective
+
+Extend the existing reusable data pipeline to support external API data while preserving its existing validation, cleaning, feature engineering, summarisation and output-saving stages.
+
+The pipeline now supports two data sources selected through configuration: a local CSV file and the GitHub REST API.
+
+#### Fetch Module
+
+A dedicated `fetch.py` module was implemented to separate data acquisition from downstream processing.
+
+| Function | Responsibility |
+|---|---|
+| `fetch_json()` | Retrieve JSON data using HTTP requests, timeouts, retries, exponential backoff and rate-limit handling. |
+| `calculate_retry_delay()` | Calculate appropriate retry delays using exponential backoff and server-provided headers. |
+| `fetch_with_cache()` | Store and reuse local JSON responses, validate cache identity and support forced refresh. |
+| `fetch_dataset()` | Validate the JSON response structure, flatten nested dictionaries and return a Pandas DataFrame. |
+
+This modular design follows the principle of separation of concerns, allowing data acquisition to change independently of the downstream processing stages.
+
+#### HTTP Requests and Error Handling
+
+The fetch module uses the Python `requests` library to retrieve external API data.
+
+Each request has a configurable timeout of 10 seconds and a maximum of three attempts by default.
+
+The HTTP status code is checked before parsing the JSON response.
+
+| Failure condition | Handling strategy |
+|---|---|
+| HTTP 401 | Raise immediately without retrying. |
+| HTTP 403 – permission error | Raise immediately without retrying. |
+| HTTP 403 – rate limited | Calculate an appropriate waiting period before retrying. |
+| HTTP 404 | Raise immediately without retrying. |
+| HTTP 429 | Respect rate-limit headers and retry when appropriate. |
+| HTTP 5xx | Retry with exponential backoff. |
+| Connection error | Retry with exponential backoff. |
+| Timeout | Retry with exponential backoff. |
+| Invalid JSON | Raise a descriptive ValueError. |
+| Maximum attempts exhausted | Raise RuntimeError. |
+
+#### Exponential Backoff and Rate Limits
+
+Temporary failures are retried using exponential backoff:
+
+`delay = 2 ** attempt`
+
+With three maximum attempts, the standard waiting periods are two seconds and four seconds.
+
+The function does not introduce an unnecessary waiting period after the final failed attempt.
+
+GitHub rate-limit headers are also considered:
+
+- `Retry-After`
+- `X-RateLimit-Remaining`
+- `X-RateLimit-Reset`
+
+The retry-delay helper selects an appropriate waiting period based on the available headers. A conservative 60-second delay is used when a rate-limited response does not provide a usable waiting instruction.
+
+A maximum automatic retry delay of 60 seconds was introduced to prevent excessive blocking. If the server requires a longer waiting period, the application stops with an informative error rather than retrying prematurely.
+
+Numeric Retry-After values are supported. Unsupported header formats produce an informative error.
+
+#### Local JSON Caching
+
+The API response is cached locally at:
+
+`cache/github_repos.json`
+
+The cache contains both the request identity and the retrieved JSON data.
+
+Request identity includes the API URL and query parameters. This prevents a cached response from being reused for a different request.
+
+The caching implementation supports:
+
+- Initial cache creation.
+- Reuse of matching cached responses.
+- Forced refresh using `refresh=True`.
+- Automatic refresh when request parameters change.
+- Recovery from corrupted cache files.
+- Temporary-file writing before replacing the existing cache.
+
+During validation, the cache contained ten repository records and occupied 65,369 bytes.
+
+The cache reuse test confirmed that no additional API requests were made when a matching cache was available.
+
+The cache directory is excluded from version control through `.gitignore`.
+
+#### JSON-to-DataFrame Conversion
+
+The `fetch_dataset()` function validates that the API response is a non-empty list containing dictionaries.
+
+Nested JSON dictionaries are flattened using:
+
+`pd.json_normalize(data, sep=".")`
+
+The sampled GitHub response produced a DataFrame containing ten rows and 109 columns.
+
+Essential data preparation includes replacing missing programming languages with `Unknown` and rejecting non-positive repository sizes before ratio-based feature calculations.
+
+Further transformations of list fields and nullable metadata are addressed in Task C.
+
+#### Configuration Profiles
+
+Two configuration profiles are supported.
+
+| Configuration | Penguins | GitHub |
+|---|---|---|
+| Profile | penguins | github |
+| Data source | Local CSV | External API |
+| Group column | species | language |
+| First numerical column | body_mass_g | stargazers_count |
+| Second numerical column | flipper_length_mm | size |
+| First derived feature | mass_kg | stars_in_thousands |
+| Second derived feature | mass_per_flipper | stars_per_kb |
+| Output file | species_summary.csv | github_summary.csv |
+
+The active profile is controlled by the `PIPELINE_PROFILE` environment variable.
+
+The default profile remains `penguins` to preserve backwards compatibility with Session 7.
+
+Legacy measurement-related configuration variable names were retained to avoid modifying the existing feature engineering implementation.
+
+#### Running the Pipeline
+
+From the repository root, activate the virtual environment and navigate to the project:
+
+```bash
+source venv/bin/activate
+cd projects/02-pipeline
+```
+
+Run the default penguins pipeline:
+
+```bash
+python pipeline.py
+```
+
+Run the GitHub pipeline, reusing cached data when available:
+
+```bash
+PIPELINE_PROFILE=github API_REFRESH=false python pipeline.py
+```
+
+Force a fresh API request:
+
+```bash
+PIPELINE_PROFILE=github API_REFRESH=true python pipeline.py
+```
+
+#### GitHub Feature Engineering
+
+The existing feature engineering functions were reused through configuration.
+
+The two calculated features are:
+
+- Stars in thousands: repository star count divided by 1,000.
+- Stars per KB: repository star count divided by repository size in kilobytes.
+
+These features demonstrate the reusability of the existing mathematical transformations.
+
+Stars per KB is an experimental popularity-to-size measure and should not be interpreted as a measure of software quality.
+
+The inherited two-decimal rounding also limits precision for repositories with small star counts.
+
+#### GitHub Pipeline Results
+
+The cached dataset contained ten repositories distributed across three programming language groups.
+
+| Language | Count | Mean stars in thousands | Mean stars per KB |
+|---|---:|---:|---:|
+| Jupyter Notebook | 1 | 0.01 | 0.06 |
+| Python | 7 | 7.29 | 0.12 |
+| Unknown | 2 | 0.02 | 0.72 |
+
+All ten repositories were accounted for in the summary.
+
+The resulting CSV was saved to:
+
+`output/github_summary.csv`
+
+These results represent the cached API snapshot and may change when fresh data is retrieved.
+
+#### Backwards Compatibility
+
+The original penguins pipeline continued to operate successfully.
+
+| Metric | Result |
+|---|---:|
+| Original records | 344 |
+| Cleaned records | 342 |
+| Records removed | 2 |
+| Species groups | 3 |
+| Original regression tests passed | 6 |
+
+No changes were made to `cleaning.py` or `features.py`.
+
+The existing validation, cleaning, feature engineering, summarisation and output-saving logic was reused for both data sources.
+
+#### Automated Fetch Testing
+
+A permanent automated test suite was implemented in `test_fetch.py` using Python's built-in `unittest` and `unittest.mock` modules.
+
+The tests use simulated HTTP responses and temporary cache files, eliminating the need for live API requests during automated testing.
+
+| Test category | Tests passed |
+|---|---:|
+| HTTP requests and error handling | 12 |
+| Cache management | 5 |
+| DataFrame preparation | 7 |
+| Total fetch tests | 24 |
+| Existing pipeline regression tests | 6 |
+| Combined automated tests | 30 |
+
+All 24 fetch tests passed successfully on 30 November 2026.
+
+The existing six pipeline regression tests also passed.
+
+Run the fetch test suite using:
+
+```bash
+python test_fetch.py
+```
+
+Run the original pipeline regression tests using:
+
+```bash
+PIPELINE_PROFILE=penguins python test_pipeline.py
+```
+
+#### Integration Testing
+
+End-to-end testing confirmed that:
+
+- Both configuration profiles execute successfully.
+- All ten GitHub repository records are accounted for.
+- A valid matching cache prevents additional HTTP requests.
+- The generated output CSV matches the returned summary DataFrame.
+- Each profile writes to a separate output file.
+
+#### Engineering Observation: CSV Data Types
+
+During integration testing, a DataFrame equality assertion initially failed because the returned DataFrame and the reloaded CSV used different Pandas string index data types.
+
+Although their values were equivalent, CSV serialisation does not preserve all Pandas dtype metadata.
+
+The test was corrected using `check_dtype=False` and `check_index_type=False` while continuing to compare the actual data values and labels.
+
+This demonstrated the importance of distinguishing data corruption from differences in data representation during serialisation and deserialisation.
+
+#### Task B Outcome
+
+The reusable pipeline was successfully extended to support external API data through a dedicated fetch module.
+
+HTTP error handling, retries, exponential backoff, rate-limit handling, caching, JSON normalisation, configuration-driven source selection and automated testing were implemented and validated.
+
+Both the original CSV-based pipeline and the new API-based pipeline execute successfully without modifications to the existing cleaning and feature engineering modules.

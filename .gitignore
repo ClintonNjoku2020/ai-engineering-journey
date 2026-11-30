@@ -28,3 +28,6 @@ ENV/
 
 # Raw data that should not be committed
 data/raw/
+
+# Session 8 API cache
+projects/02-pipeline/cache/
