@@ -530,3 +530,269 @@ The reusable pipeline was successfully extended to support external API data thr
 HTTP error handling, retries, exponential backoff, rate-limit handling, caching, JSON normalisation, configuration-driven source selection and automated testing were implemented and validated.
 
 Both the original CSV-based pipeline and the new API-based pipeline execute successfully without modifications to the existing cleaning and feature engineering modules.
+
+### Task C – Handle Nesting and Nulls
+
+#### Objective
+
+Transform nested and nullable API data into a structured analytical dataset with appropriate data types, explicit missing-value policies and a predictable analytical schema.
+
+All transformations were implemented within the fetch module to preserve the existing reusable pipeline's validation, cleaning, feature engineering and summarisation functions.
+
+#### JSON Normalisation
+
+The GitHub REST API returns repository records containing nested dictionaries, lists, scalar values and explicit null values.
+
+Nested dictionaries were flattened using:
+
+```python
+pd.json_normalize(data, sep=".")
+```
+
+The cached API response contained ten repository records. JSON normalisation produced a DataFrame containing ten rows and 109 columns.
+
+Nested dictionary fields were converted into dotted column names, including `owner.login`, `license.spdx_id` and `permissions.admin`.
+
+The `topics` column was identified as the only remaining column containing list or dictionary values in the sampled dataset.
+
+#### Modular Data Preparation
+
+Three dedicated preparation functions were implemented in `fetch.py`.
+
+| Function | Responsibility |
+|---|---|
+| `prepare_topics()` | Convert repository topic lists into scalar text and numerical counts. |
+| `prepare_nullable_metadata()` | Apply field-specific missing-value policies. |
+| `prepare_analytical_dataset()` | Select analytical columns, enforce data types and validate numerical and datetime values. |
+
+These functions are called sequentially by `fetch_dataset()` after JSON normalisation.
+
+This modular design separates transformation responsibilities, improves maintainability and enables independent automated testing.
+
+#### Handling Repository Topics
+
+The original `topics` column contained lists of repository topic strings.
+
+Two new columns were created:
+
+- `topics_text`: A comma-separated string containing the repository topics.
+- `topic_count`: An integer representing the number of recorded topics.
+
+The original list column was removed after transformation.
+
+Missing, null and empty topic lists were represented by an empty string and a topic count of zero. Malformed topic structures and lists containing non-string values were rejected with descriptive exceptions.
+
+This approach preserves available topic information without creating multiple rows for the same repository.
+
+| Repository | Topic count |
+|---|---:|
+| pandas | 6 |
+| pandas-governance | 0 |
+| pandas-msgpack | 3 |
+| pandas-compat | 2 |
+| pandas-release | 0 |
+| pandas-blog | 0 |
+| .github | 0 |
+| pandas-user-surveys | 0 |
+| pandas-dev-flaker | 5 |
+| pandas-stubs | 0 |
+| Total | 16 |
+
+All ten repository records were preserved.
+
+A count of zero represents the absence of recorded topics in the available response and does not necessarily establish that a repository has never had topics.
+
+#### Handling Nullable Metadata
+
+Missing values were handled according to the meaning and intended use of each field.
+
+| Field | Transformation | Reason |
+|---|---|---|
+| `language` | Replace null and blank values with `Unknown`. | Preserve repositories in grouped summaries. |
+| `description` | Replace missing values with an empty string. | Retain valid records without inventing descriptions. |
+| `license.spdx_id` | Replace missing and blank values with `Unknown`. | Preserve uncertainty regarding licence information. |
+| `homepage` | Preserve missing values and convert blank strings to missing values. | Avoid inventing website addresses. |
+| Optional numerical fields | Preserve missing values using nullable integers. | Distinguish unknown numerical values from zero. |
+
+The resulting missing-value counts were:
+
+| Field | Before transformation | After transformation |
+|---|---:|---:|
+| language | 2 | 0 |
+| description | 2 | 0 |
+| license.spdx_id | 4 | 0 |
+| homepage | 6 | 9 |
+
+The number of missing homepage values increased from six to nine because three additional blank homepage strings were converted into explicit missing values.
+
+This demonstrated that missing information may be represented by null values, empty strings or whitespace-only strings.
+
+The transformation retained two repositories with unknown programming languages, two empty descriptions and four unknown licence identifiers.
+
+#### Explicit Null Values
+
+A key observation was that a dictionary's `get()` method with a default value does not replace an explicitly stored null value.
+
+For example:
+
+```python
+record = {"language": None}
+
+record.get("language", "Unknown")
+```
+
+The expression returns `None`, not `"Unknown"`.
+
+Explicit missing-value handling was therefore implemented using Pandas operations such as `fillna()`, string trimming and replacement of blank strings.
+
+#### Analytical Column Selection
+
+The intermediate DataFrame contained 110 columns after the topics transformation.
+
+A focused analytical schema containing 16 columns was defined. Redundant API URLs, permission flags, duplicate identifiers and unrelated metadata were excluded from the analytical dataset.
+
+The original cached JSON response was preserved locally, allowing excluded information to be recovered while that cache remains available.
+
+| Processing stage | Rows | Columns |
+|---|---:|---:|
+| JSON normalisation | 10 | 109 |
+| Topics transformation | 10 | 110 |
+| Final analytical dataset | 10 | 16 |
+
+Analytical column selection removed 94 columns from the intermediate dataset, representing approximately an 85.45% reduction, without removing any repository records.
+
+#### Final Analytical Schema
+
+| Column | Data type | Purpose |
+|---|---|---|
+| name | string | Repository name |
+| full_name | string | Complete repository identifier |
+| description | string | Repository description |
+| language | string | Programming language |
+| owner.login | string | Repository owner |
+| license.spdx_id | string | Licence identifier |
+| homepage | string | Optional website address |
+| stargazers_count | Int64 | Repository star count |
+| forks_count | Int64 | Repository fork count |
+| size | Int64 | Repository size in KB |
+| open_issues_count | Int64 | Number of open issues |
+| topics_text | string | Recorded repository topics |
+| topic_count | int64 | Number of recorded topics |
+| created_at | UTC datetime | Repository creation timestamp |
+| updated_at | UTC datetime | Repository update timestamp |
+| pushed_at | UTC datetime | Latest push timestamp |
+
+The final analytical dataset contains eight string columns, four nullable integer columns, one standard integer column and three timezone-aware datetime columns.
+
+No retained columns contained lists or dictionaries in the validated dataset.
+
+#### Numerical Data-Type Conversion
+
+Repository count and size columns were converted using `pd.to_numeric()` with `errors="raise"` and subsequently converted to Pandas nullable `Int64` data types.
+
+Nullable integers were selected because they preserve missing numerical information without replacing it with zero.
+
+Automated tests confirmed that numerical strings such as `"250"`, `"15"` and `"500"` were converted into the corresponding integer values.
+
+Invalid numerical strings, fractional repository counts and negative values were rejected in the tested scenarios.
+
+Repository size was validated separately because it is used as a denominator when calculating stars per KB. Zero and negative repository sizes were rejected using a consistent descriptive error message.
+
+#### Datetime Conversion
+
+Repository timestamps were converted from strings into timezone-aware datetime values using:
+
+```python
+pd.to_datetime(
+    values,
+    errors="raise",
+    utc=True,
+)
+```
+
+Standardising timestamps to UTC provides a consistent foundation for future temporal analysis.
+
+In the development environment, the resulting timestamp data type was `datetime64[us, UTC]`.
+
+Malformed datetime strings were rejected rather than silently converted into missing values.
+
+#### Regression Testing Observation
+
+During analytical dataset preparation, an existing automated test initially failed because negative repository sizes triggered the general negative-value validation before the dedicated repository size validation.
+
+The invalid value was correctly rejected, but the resulting error message differed from the expected message.
+
+The validation logic was corrected by handling repository size separately from other numerical counts.
+
+Both zero and negative repository sizes now trigger the dedicated non-positive-size exception.
+
+The existing automated test was retained without weakening its assertions.
+
+#### Automated Testing
+
+The permanent `test_fetch.py` test suite was extended with 18 additional automated tests.
+
+| Test category | Tests passed |
+|---|---:|
+| HTTP requests and error handling | 12 |
+| Cache management | 5 |
+| JSON-to-DataFrame conversion | 7 |
+| Topics transformation | 6 |
+| Nullable metadata handling | 4 |
+| Analytical dataset preparation | 8 |
+| Total fetch and preparation tests | 42 |
+| Original pipeline regression tests | 6 |
+| Combined automated tests | 48 |
+
+All 18 new Task C tests passed independently on 1 December 2026.
+
+On 2 December 2026, all 42 fetch and preparation tests were successfully revalidated in 0.128 seconds using Python 3.14.4. All six original pipeline regression tests also passed.
+
+The tests use simulated records, mocked HTTP responses and temporary cache files to support repeatable validation without requiring live API requests.
+
+Run the complete fetch and preparation test suite using:
+
+```bash
+python -m unittest -v test_fetch
+```
+
+Run only the Task C preparation tests using:
+
+```bash
+python -m unittest -v \
+test_fetch.TestPrepareTopics \
+test_fetch.TestPrepareNullableMetadata \
+test_fetch.TestPrepareAnalyticalDataset
+```
+
+Run the original pipeline regression tests using:
+
+```bash
+PIPELINE_PROFILE=penguins python test_pipeline.py
+```
+
+#### End-to-End Pipeline Validation
+
+Both configuration profiles were executed successfully after the Task C transformations.
+
+The GitHub pipeline retained all ten repository records, produced two derived features and generated summaries for three programming language groups.
+
+| Language | Count | Mean stars in thousands | Mean stars per KB |
+|---|---:|---:|---:|
+| Jupyter Notebook | 1 | 0.01 | 0.06 |
+| Python | 7 | 7.29 | 0.12 |
+| Unknown | 2 | 0.02 | 0.72 |
+
+The original penguins pipeline continued to process 344 input records, retain 342 cleaned records and produce three species groups.
+
+Neither output summary changed as a result of the additional data preparation transformations.
+
+No changes were required in `cleaning.py` or `features.py`.
+
+#### Task C Outcome
+
+The nested GitHub API response was successfully transformed into a focused analytical dataset containing ten rows and 16 columns.
+
+Nested lists, nullable metadata, numerical data types and datetime values were handled explicitly, with comments explaining the transformation decisions.
+
+All 48 automated tests passed, both pipeline profiles executed successfully, and backwards compatibility with the existing processing modules was preserved.

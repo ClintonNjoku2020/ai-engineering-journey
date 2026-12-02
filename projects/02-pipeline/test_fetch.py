@@ -14,6 +14,12 @@ from fetch import (
     fetch_json,
     fetch_with_cache,
     fetch_dataset,
+    prepare_topics,
+    prepare_nullable_metadata,
+    prepare_analytical_dataset,
+    GITHUB_ANALYTICAL_COLUMNS,
+    GITHUB_NUMERIC_COLUMNS,
+    GITHUB_DATETIME_COLUMNS,
 )
 
 
@@ -561,6 +567,408 @@ class TestFetchDataset(unittest.TestCase):
         ):
             self.get_dataset([{}])
 
+
+class TestPrepareTopics(unittest.TestCase):
+    """Test repository topic transformation."""
+
+    def test_normal_topic_list(self):
+        df = pd.DataFrame(
+            {"topics": [["python", "data-science"]]}
+        )
+
+        result = prepare_topics(df)
+
+        self.assertEqual(
+            result["topics_text"].iloc[0],
+            "python, data-science",
+        )
+
+        self.assertEqual(
+            result["topic_count"].iloc[0],
+            2,
+        )
+
+        self.assertEqual(
+            str(result["topic_count"].dtype),
+            "int64",
+        )
+
+    def test_empty_topic_list(self):
+        df = pd.DataFrame({"topics": [[]]})
+
+        result = prepare_topics(df)
+
+        self.assertEqual(
+            result["topics_text"].iloc[0],
+            "",
+        )
+
+        self.assertEqual(
+            result["topic_count"].iloc[0],
+            0,
+        )
+
+    def test_null_topic_values(self):
+        df = pd.DataFrame(
+            {
+                "topics": [
+                    None,
+                    pd.NA,
+                    float("nan"),
+                ]
+            }
+        )
+
+        result = prepare_topics(df)
+
+        self.assertEqual(
+            result["topic_count"].tolist(),
+            [0, 0, 0],
+        )
+
+        self.assertEqual(
+            result["topics_text"].tolist(),
+            ["", "", ""],
+        )
+
+    def test_missing_topics_column(self):
+        df = pd.DataFrame(
+            {"name": ["test-repository"]}
+        )
+
+        result = prepare_topics(df)
+
+        self.assertEqual(
+            result["topic_count"].iloc[0],
+            0,
+        )
+
+        self.assertEqual(
+            result["topics_text"].iloc[0],
+            "",
+        )
+
+    def test_invalid_topic_values(self):
+        invalid_values = [
+            "python",
+            {"topic": "python"},
+            ["python", 123],
+        ]
+
+        for value in invalid_values:
+
+            with self.subTest(value=value):
+
+                df = pd.DataFrame(
+                    {"topics": [value]}
+                )
+
+                with self.assertRaises(ValueError):
+                    prepare_topics(df)
+
+    def test_original_dataframe_preserved(self):
+        df = pd.DataFrame(
+            {
+                "name": ["test-repository"],
+                "topics": [["python"]],
+            }
+        )
+
+        original = df.copy(deep=True)
+
+        result = prepare_topics(df)
+
+        pd.testing.assert_frame_equal(
+            df,
+            original,
+        )
+
+        self.assertNotIn(
+            "topics",
+            result.columns,
+        )
+
+        self.assertEqual(len(result), len(df))
+
+class TestPrepareNullableMetadata(unittest.TestCase):
+    """Test field-specific missing-value policies."""
+
+    def test_missing_and_blank_languages(self):
+        df = pd.DataFrame(
+            {
+                "language": [
+                    None,
+                    "",
+                    "   ",
+                    "Python",
+                ]
+            }
+        )
+
+        result = prepare_nullable_metadata(df)
+
+        self.assertEqual(
+            result["language"].tolist(),
+            [
+                "Unknown",
+                "Unknown",
+                "Unknown",
+                "Python",
+            ],
+        )
+
+    def test_missing_descriptions(self):
+        df = pd.DataFrame(
+            {
+                "description": [
+                    None,
+                    "Repository description",
+                ]
+            }
+        )
+
+        result = prepare_nullable_metadata(df)
+
+        self.assertEqual(
+            result["description"].tolist(),
+            ["", "Repository description"],
+        )
+
+        self.assertEqual(
+            result["description"].isna().sum(),
+            0,
+        )
+
+    def test_missing_licence_identifiers(self):
+        df = pd.DataFrame(
+            {
+                "license.spdx_id": [
+                    None,
+                    "",
+                    "   ",
+                    "MIT",
+                ]
+            }
+        )
+
+        result = prepare_nullable_metadata(df)
+
+        self.assertEqual(
+            result["license.spdx_id"].tolist(),
+            ["Unknown", "Unknown", "Unknown", "MIT"],
+        )
+
+    def test_missing_homepages_preserved(self):
+        df = pd.DataFrame(
+            {
+                "homepage": [
+                    None,
+                    "",
+                    "   ",
+                    "https://example.com",
+                ]
+            }
+        )
+
+        result = prepare_nullable_metadata(df)
+
+        self.assertEqual(
+            result["homepage"].isna().sum(),
+            3,
+        )
+
+        self.assertEqual(
+            result["homepage"].iloc[3],
+            "https://example.com",
+        )
+
+class TestPrepareAnalyticalDataset(unittest.TestCase):
+    """Test analytical schema and data-type enforcement."""
+
+    def setUp(self):
+        """Create a fresh sample before every test."""
+
+        self.record = {
+            "name": "test-repository",
+            "full_name": "test-owner/test-repository",
+            "description": "Test repository",
+            "language": "Python",
+            "owner.login": "test-owner",
+            "license.spdx_id": "MIT",
+            "homepage": "https://example.com",
+            "stargazers_count": "250",
+            "forks_count": "15",
+            "size": "500",
+            "open_issues_count": "8",
+            "topics_text": "python",
+            "topic_count": 1,
+            "created_at": "2026-01-01T10:00:00Z",
+            "updated_at": "2026-11-01T12:30:00Z",
+            "pushed_at": "2026-11-02T14:45:00Z",
+        }
+
+    def get_prepared_dataset(self, changes=None):
+        """Prepare a sample with optional modifications."""
+
+        record = self.record.copy()
+
+        if changes:
+            record.update(changes)
+
+        return prepare_analytical_dataset(
+            pd.DataFrame([record])
+        )
+
+    def test_analytical_column_selection(self):
+        result = self.get_prepared_dataset(
+            {
+                "permissions.admin": False,
+                "mirror_url": None,
+                "unused_metadata": {"key": "value"},
+            }
+        )
+
+        self.assertEqual(
+            list(result.columns),
+            GITHUB_ANALYTICAL_COLUMNS,
+        )
+
+        self.assertEqual(result.shape, (1, 16))
+
+        self.assertNotIn(
+            "unused_metadata",
+            result.columns,
+        )
+
+    def test_numerical_string_conversion(self):
+        result = self.get_prepared_dataset()
+
+        expected_values = {
+            "stargazers_count": 250,
+            "forks_count": 15,
+            "size": 500,
+            "open_issues_count": 8,
+        }
+
+        for column, expected in expected_values.items():
+
+            with self.subTest(column=column):
+
+                self.assertEqual(
+                    result[column].iloc[0],
+                    expected,
+                )
+
+                self.assertEqual(
+                    str(result[column].dtype),
+                    "Int64",
+                )
+
+    def test_nullable_integer_values(self):
+        result = self.get_prepared_dataset(
+            {
+                "forks_count": None,
+                "open_issues_count": None,
+            }
+        )
+
+        for column in GITHUB_NUMERIC_COLUMNS:
+
+            self.assertEqual(
+                str(result[column].dtype),
+                "Int64",
+            )
+
+        self.assertTrue(
+            pd.isna(result["forks_count"].iloc[0])
+        )
+
+        self.assertTrue(
+            pd.isna(result["open_issues_count"].iloc[0])
+        )
+
+    def test_invalid_numerical_values(self):
+        invalid_values = [
+            "invalid",
+            12.5,
+            -10,
+        ]
+
+        for value in invalid_values:
+
+            with self.subTest(value=value):
+
+                with self.assertRaises(ValueError):
+
+                    self.get_prepared_dataset(
+                        {"stargazers_count": value}
+                    )
+
+    def test_utc_datetime_conversion(self):
+        result = self.get_prepared_dataset()
+
+        for column in GITHUB_DATETIME_COLUMNS:
+
+            with self.subTest(column=column):
+
+                self.assertTrue(
+                    pd.api.types.is_datetime64_any_dtype(
+                        result[column]
+                    )
+                )
+
+                self.assertEqual(
+                    str(result[column].dt.tz),
+                    "UTC",
+                )
+
+        self.assertEqual(
+            result["created_at"].iloc[0],
+            pd.Timestamp("2026-01-01T10:00:00Z"),
+        )
+
+    def test_invalid_datetime(self):
+        with self.assertRaisesRegex(
+            ValueError,
+            "invalid datetime values",
+        ):
+
+            self.get_prepared_dataset(
+                {"created_at": "not-a-date"}
+            )
+
+    def test_missing_required_column(self):
+        record = self.record.copy()
+
+        del record["size"]
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "Missing required API columns",
+        ):
+
+            prepare_analytical_dataset(
+                pd.DataFrame([record])
+            )
+
+    def test_unexpected_nested_values(self):
+        invalid_values = [
+            ["repository-one", "repository-two"],
+            {"name": "repository"},
+        ]
+
+        for value in invalid_values:
+
+            with self.subTest(value=value):
+
+                with self.assertRaisesRegex(
+                    ValueError,
+                    "unexpected nested values",
+                ):
+
+                    self.get_prepared_dataset(
+                        {"name": value}
+                    )
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

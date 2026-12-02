@@ -15,6 +15,52 @@ logger = logging.getLogger(__name__)
 
 MAX_RETRY_WAIT = 60
 
+# Columns retained for GitHub repository analysis.
+GITHUB_ANALYTICAL_COLUMNS = [
+    "name",
+    "full_name",
+    "description",
+    "language",
+    "owner.login",
+    "license.spdx_id",
+    "homepage",
+    "stargazers_count",
+    "forks_count",
+    "size",
+    "open_issues_count",
+    "topics_text",
+    "topic_count",
+    "created_at",
+    "updated_at",
+    "pushed_at",
+]
+
+
+# Essential columns required by the existing pipeline.
+GITHUB_REQUIRED_COLUMNS = [
+    "name",
+    "language",
+    "stargazers_count",
+    "size",
+]
+
+
+# Repository metrics that must contain integer values.
+GITHUB_NUMERIC_COLUMNS = [
+    "stargazers_count",
+    "forks_count",
+    "size",
+    "open_issues_count",
+]
+
+
+# Repository timestamps returned as strings by the API.
+GITHUB_DATETIME_COLUMNS = [
+    "created_at",
+    "updated_at",
+    "pushed_at",
+]
+
 
 def calculate_retry_delay(
     response: requests.Response | None,
@@ -333,6 +379,269 @@ def fetch_with_cache(
 
     return data
 
+def prepare_topics(df: pd.DataFrame) -> pd.DataFrame:
+    """Convert repository topic lists into scalar columns."""
+
+    result = df.copy()
+
+    # Some API responses may omit the topics field.
+    # Treat missing topic metadata as an empty topic list.
+    if "topics" not in result.columns:
+        result["topics"] = [[] for _ in range(len(result))]
+
+    def normalise_topics(value):
+        """Return a valid list of topic strings."""
+
+        # An explicit null or missing value represents
+        # the absence of available topic information.
+        if value is None or value is pd.NA:
+            return []
+
+        if isinstance(value, list):
+
+            if not all(
+                isinstance(topic, str)
+                for topic in value
+            ):
+                raise ValueError(
+                    "Repository topics must contain strings."
+                )
+
+            return value
+
+        # Handle NaN values introduced by JSON normalisation.
+        if pd.api.types.is_scalar(value) and pd.isna(value):
+            return []
+
+        # Reject unexpected structures instead of silently
+        # converting invalid data into misleading results.
+        raise ValueError(
+            "Repository topics must be a list or null."
+        )
+
+    topics = result["topics"].map(normalise_topics)
+
+    # Joining the list preserves topic information while
+    # retaining exactly one row per repository.
+    result["topics_text"] = (
+        topics.map(lambda values: ", ".join(values))
+        .astype("string")
+    )
+
+    # Topic count creates a numerical feature that can
+    # be used in future exploratory analysis.
+    result["topic_count"] = topics.map(len).astype("int64")
+
+    # The original list is redundant after transformation.
+    result = result.drop(columns=["topics"])
+
+    logger.info(
+        "Transformed repository topics into text and counts"
+    )
+
+    return result
+
+def prepare_nullable_metadata(
+    df: pd.DataFrame,
+) -> pd.DataFrame:
+    """Handle nullable repository metadata explicitly."""
+
+    result = df.copy()
+
+    # Programming language is used for grouping.
+    # Retain repositories with an unknown language.
+    if "language" in result.columns:
+
+        result["language"] = (
+            result["language"]
+            .astype("string")
+            .str.strip()
+            .replace("", pd.NA)
+            .fillna("Unknown")
+        )
+
+    # A missing description does not justify deleting
+    # an otherwise valid repository record.
+    if "description" not in result.columns:
+        result["description"] = ""
+
+    result["description"] = (
+        result["description"]
+        .astype("string")
+        .fillna("")
+    )
+
+    # Missing licence information does not prove that
+    # a repository has no licence. Label it Unknown.
+    if "license.spdx_id" not in result.columns:
+        result["license.spdx_id"] = "Unknown"
+
+    result["license.spdx_id"] = (
+        result["license.spdx_id"]
+        .astype("string")
+        .str.strip()
+        .replace("", pd.NA)
+        .fillna("Unknown")
+    )
+
+    # Preserve missing homepage values rather than
+    # inventing website addresses.
+    if "homepage" in result.columns:
+
+        result["homepage"] = (
+            result["homepage"]
+            .astype("string")
+            .str.strip()
+            .replace("", pd.NA)
+        )
+
+    logger.info(
+        "Applied explicit null-handling policies "
+        "to repository metadata"
+    )
+
+    return result
+
+def prepare_analytical_dataset(
+    df: pd.DataFrame,
+) -> pd.DataFrame:
+    """Select relevant columns and enforce analytical types."""
+
+    result = df.copy()
+
+    # Required fields must not be silently created because
+    # the downstream pipeline depends on their presence.
+    missing_columns = [
+        column
+        for column in GITHUB_REQUIRED_COLUMNS
+        if column not in result.columns
+    ]
+
+    if missing_columns:
+        raise ValueError(
+            f"Missing required API columns: {missing_columns}"
+        )
+
+    # Optional metadata may be absent from an API response.
+    # Preserve missing information instead of inventing values.
+    for column in GITHUB_ANALYTICAL_COLUMNS:
+
+        if column not in result.columns:
+            result[column] = pd.NA
+
+    # Retain a predictable analytical schema and discard
+    # metadata that is not required for repository analysis.
+    result = result[GITHUB_ANALYTICAL_COLUMNS].copy()
+
+    # Repository counts and sizes should contain integers.
+    # Nullable Int64 preserves missing numerical values
+    # without incorrectly replacing them with zero.
+    for column in GITHUB_NUMERIC_COLUMNS:
+
+        try:
+            numeric_values = pd.to_numeric(
+                result[column],
+                errors="raise",
+            )
+
+            result[column] = numeric_values.astype("Int64")
+
+        except (ValueError, TypeError, OverflowError) as error:
+
+            raise ValueError(
+                f"API column '{column}' must contain "
+                "valid integer values."
+            ) from error
+
+        # Negative repository counts are invalid.
+        # Repository size is validated separately because
+        # it must be strictly positive for ratio calculations.
+        if column != "size":
+
+            negative_count = (
+                result[column] < 0
+            ).sum()
+
+            if negative_count > 0:
+                raise ValueError(
+                    f"API column '{column}' contains "
+                    f"{negative_count} negative values."
+                )
+
+
+    # Repository size is used as a ratio denominator.
+    # Reject zero sizes instead of inventing replacements.
+    invalid_sizes = (
+        result["size"] <= 0
+    ).sum()
+
+    if invalid_sizes > 0:
+        raise ValueError(
+            f"API dataset contains {invalid_sizes} "
+            "repositories with non-positive sizes."
+        )
+
+    # Convert API timestamp strings into timezone-aware
+    # datetime values for future temporal analysis.
+    for column in GITHUB_DATETIME_COLUMNS:
+
+        try:
+            result[column] = pd.to_datetime(
+                result[column],
+                errors="raise",
+                utc=True,
+            )
+
+        except (ValueError, TypeError) as error:
+
+            raise ValueError(
+                f"API column '{column}' contains "
+                "invalid datetime values."
+            ) from error
+
+    # Validate that retained fields contain scalar values.
+    # Unexpected lists or dictionaries should not enter
+    # the analytical dataset.
+    for column in result.columns:
+
+        contains_complex_values = result[column].map(
+            lambda value: isinstance(value, (list, dict))
+        ).any()
+
+        if contains_complex_values:
+            raise ValueError(
+                f"API column '{column}' contains "
+                "unexpected nested values."
+            )
+
+    # Explicitly standardise the retained text columns.
+    text_columns = [
+        "name",
+        "full_name",
+        "description",
+        "language",
+        "owner.login",
+        "license.spdx_id",
+        "homepage",
+        "topics_text",
+    ]
+
+    for column in text_columns:
+
+        result[column] = result[column].astype("string")
+
+    logger.info(
+        "Selected %d analytical columns from %d columns",
+        result.shape[1],
+        df.shape[1],
+    )
+
+    logger.info(
+        "Numerical and datetime data types validated"
+    )
+
+    return result
+
 def fetch_dataset(
     url: str,
     cache_path: str | Path,
@@ -341,26 +650,11 @@ def fetch_dataset(
     retries: int = 3,
     timeout: int = 10,
 ) -> pd.DataFrame:
-    """Fetch repository data and convert it into a DataFrame.
+    """Fetch and prepare GitHub repository data."""
 
-    Args:
-        url: API endpoint.
-        cache_path: Location of the cached JSON response.
-        params: Optional HTTP query parameters.
-        refresh: If True, bypass the existing cache.
-        retries: Maximum number of request attempts.
-        timeout: Request timeout in seconds.
-
-    Returns:
-        A Pandas DataFrame containing flattened repository data.
-
-    Raises:
-        ValueError: If the response is empty or has an
-            unexpected structure.
-    """
     logger.info("Starting API dataset preparation")
 
-    # Step 1: Retrieve JSON from the cache or external API.
+    # Step 1: Retrieve cached or live API data.
     data = fetch_with_cache(
         url=url,
         cache_path=cache_path,
@@ -381,49 +675,38 @@ def fetch_dataset(
             "API response contains no records."
         )
 
-    # Step 3: Confirm every record is a dictionary.
-    if not all(isinstance(record, dict) for record in data):
+    # Step 3: Ensure every record is a dictionary.
+    if not all(
+        isinstance(record, dict)
+        for record in data
+    ):
         raise ValueError(
             "Every API record must be a dictionary."
         )
 
-    # Step 4: Flatten nested JSON into tabular columns.
+    # Step 4: Flatten nested dictionaries while
+    # preserving one row per repository.
     df = pd.json_normalize(data, sep=".")
 
-    # Step 5: Ensure normalisation produced usable columns.
     if df.empty:
         raise ValueError(
             "API response produced an empty DataFrame."
         )
 
-    # Step 6: Prepare the grouping column.
-    # Missing languages must not disappear from grouped summaries.
-    if "language" in df.columns:
-        missing_languages = df["language"].isna().sum()
+    logger.info(
+        "Normalised JSON into %d rows and %d columns",
+        df.shape[0],
+        df.shape[1],
+    )
 
-        df["language"] = df["language"].fillna("Unknown")
+    # Step 5: Convert nested topic lists into scalar values.
+    df = prepare_topics(df)
 
-        logger.info(
-            "Replaced %d missing language values with Unknown",
-            missing_languages,
-        )
+    # Step 6: Apply field-specific missing-value policies.
+    df = prepare_nullable_metadata(df)
 
-    # Step 7: Validate the repository size denominator.
-    # Zero or negative sizes cannot be used for stars-per-KB.
-    if "size" in df.columns:
-        sizes = pd.to_numeric(df["size"], errors="raise")
-
-        invalid_sizes = (sizes <= 0).sum()
-
-        if invalid_sizes > 0:
-            raise ValueError(
-                f"API dataset contains {invalid_sizes} "
-                "repositories with non-positive sizes."
-            )
-
-        logger.info(
-            "Repository size denominator validation passed"
-        )
+    # Step 7: Select analytical columns and enforce types.
+    df = prepare_analytical_dataset(df)
 
     logger.info(
         "API dataset prepared: %d rows and %d columns",
