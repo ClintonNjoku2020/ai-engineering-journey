@@ -28,6 +28,205 @@ All four tests produced clear and understandable error messages.
 
 These tests demonstrate that the pipeline handles the tested failure scenarios without silently processing invalid input.
 
+### Session 8 – Task D: API Failure-Path Testing
+
+#### Objective
+
+Extend the existing failure-mode testing to cover external API requests, network failures, authentication requirements and local cache reuse.
+
+Unlike the automated tests that use simulated HTTP responses, the manual failure-path tests included actual API requests and an actual interruption of internet connectivity.
+
+The tests were conducted on 2 December 2026.
+
+#### API Failure Modes
+
+| Test scenario | Cause | Observed error message or behaviour | Result |
+|---|---|---|---|
+| HTTP 404 | Request to a nonexistent GitHub repository | `404 Client Error: Not Found for url: https://api.github.com/repos/pandas-dev/session8-nonexistent-repository-2026` | Passed |
+| No internet connection | Temporary disconnection from the internet | `Failed to fetch https://api.github.com/orgs/pandas-dev/repos after 3 attempts.` | Passed |
+| DNS resolution failure | GitHub hostname could not be resolved while offline | `[Errno -3] Temporary failure in name resolution` | Passed |
+| Missing API key | Public endpoint accessed without authentication | HTTP 200; no Authorization header supplied | Not applicable as a failure scenario |
+| Existing valid cache | Matching cached JSON response available with refresh disabled | Pipeline completed successfully with zero HTTP requests | Passed |
+
+#### D1 – Actual HTTP 404 Error
+
+A live request was made to a deliberately nonexistent GitHub repository:
+
+`https://api.github.com/repos/pandas-dev/session8-nonexistent-repository-2026`
+
+The actual HTTP response status was 404.
+
+Observed exception type:
+
+`HTTPError`
+
+Observed error message:
+
+```text
+404 Client Error: Not Found for url: https://api.github.com/repos/pandas-dev/session8-nonexistent-repository-2026
+```
+
+| Validation metric | Observed result |
+|---|---:|
+| HTTP status code | 404 |
+| Request attempts | 1 |
+| Retry delays | 0 |
+| Remaining API rate limit | 59 |
+
+The fetch function correctly classified HTTP 404 as a non-retryable error and raised an exception immediately.
+
+No unnecessary retry attempts were made.
+
+#### D2 – Actual Offline Network Failure
+
+Internet connectivity was temporarily disabled on the development computer.
+
+The fetch function was executed against the valid GitHub organisation repositories endpoint with three maximum attempts and a configured request timeout of five seconds.
+
+The actual network failure occurred during DNS resolution.
+
+Observed final exception type:
+
+`RuntimeError`
+
+Observed final error message:
+
+```text
+Failed to fetch https://api.github.com/orgs/pandas-dev/repos after 3 attempts.
+```
+
+Underlying exception type:
+
+`ConnectionError`
+
+Underlying error message:
+
+```text
+HTTPSConnectionPool(host='api.github.com', port=443): Max retries exceeded with url: /orgs/pandas-dev/repos (Caused by NameResolutionError("HTTPSConnection(host='api.github.com', port=443): Failed to resolve 'api.github.com' ([Errno -3] Temporary failure in name resolution)"))
+```
+
+The observed retry sequence was:
+
+| Attempt | Outcome | Subsequent retry delay |
+|---|---|---:|
+| 1 | ConnectionError | 2 seconds |
+| 2 | ConnectionError | 4 seconds |
+| 3 | ConnectionError | No further retry |
+
+The fetch function correctly exhausted its three permitted attempts and raised a descriptive RuntimeError while preserving the underlying ConnectionError through exception chaining.
+
+The total observed execution time was approximately 36 seconds.
+
+An important engineering observation was that each failed request attempt lasted approximately ten seconds despite the configured five-second timeout. This demonstrated that the request timeout is not necessarily a strict upper limit on total wall-clock execution time, particularly when DNS resolution is involved.
+
+Internet connectivity was restored after the test and verified through a successful HTTP 200 response from the GitHub API.
+
+#### D3 – Authentication Requirements
+
+The selected GitHub REST API endpoint provides public repository information:
+
+`https://api.github.com/orgs/pandas-dev/repos`
+
+A separate live request was made without an API token or Authorization header.
+
+Automatic environment-derived authentication was disabled during the verification.
+
+| Validation metric | Observed result |
+|---|---|
+| HTTP status | 200 |
+| Authorization header present | False |
+| Reported API rate limit | 60 |
+| Remaining API requests | 56 |
+| Response type | List |
+| Repository records returned | 1 |
+
+The successful response confirmed that authentication was not required for the selected public endpoint.
+
+Consequently, testing a missing or incorrect API key was not applicable to the current pipeline implementation.
+
+The automated fetch tests nevertheless include simulated HTTP 401 and HTTP 403 permission errors, confirming that these non-retryable responses are handled appropriately.
+
+#### D4 – Cache-Only Pipeline Execution
+
+The complete GitHub pipeline was executed with the following configuration:
+
+```bash
+PIPELINE_PROFILE=github API_REFRESH=false
+```
+
+The existing cache was available at:
+
+`cache/github_repos.json`
+
+HTTP requests through the fetch module were intercepted using `unittest.mock.patch`. Any attempted HTTP request would have caused the integration test to fail.
+
+The pipeline successfully reused the existing cached response, completed all analytical processing stages and generated the expected summary.
+
+| Validation metric | Observed result |
+|---|---:|
+| Cache file size | 65,369 bytes |
+| HTTP requests | 0 |
+| Repository records processed | 10 |
+| Analytical columns | 16 |
+| Language groups | 3 |
+| Cache content modified | No |
+| Cache modification timestamp changed | No |
+| Output CSV matches returned DataFrame | Yes |
+
+#### Cache Integrity Verification
+
+The SHA-256 checksum of the cached JSON file was calculated before and after execution.
+
+Both calculations produced the following identical checksum:
+
+```text
+a0ac5ca9322f0c390e692ea54a7adb3114150cb6e093f0a981c30d8fd28f5508
+```
+
+The file modification timestamp also remained unchanged.
+
+This confirmed that the cache was reused without rewriting or modifying its contents.
+
+The generated summary retained all ten repositories:
+
+| Language | Repository count | Mean stars in thousands | Mean stars per KB |
+|---|---:|---:|---:|
+| Jupyter Notebook | 1 | 0.01 | 0.06 |
+| Python | 7 | 7.29 | 0.12 |
+| Unknown | 2 | 0.02 | 0.72 |
+
+This test demonstrates that the pipeline can process previously retrieved API data without network access when a valid matching cache is available.
+
+If the cache is missing, corrupted or does not match the configured request, the pipeline attempts to retrieve fresh data instead.
+
+#### Regression Testing
+
+Following the manual failure-path tests, the permanent automated test suites were executed again.
+
+| Test suite | Tests passed |
+|---|---:|
+| Fetch and data preparation tests | 42 |
+| Original pipeline regression tests | 6 |
+| Total | 48 |
+
+All 42 fetch and preparation tests passed in 0.144 seconds on 2 December 2026.
+
+All six original pipeline regression tests also passed.
+
+No modifications to the existing Python implementation were necessary during Task D.
+
+#### Task D Outcome
+
+The fetch module successfully handled actual HTTP 404 errors, network connectivity failures, DNS resolution failures and exhausted retry attempts.
+
+The selected public API was confirmed to be accessible without authentication.
+
+Cache-only execution was verified through zero HTTP requests, an unchanged SHA-256 checksum and an unchanged cache modification timestamp.
+
+All observed failure messages were documented, and all 48 automated tests continued to pass.
+
+The results demonstrate reliable error handling, appropriate retry behaviour, cache integrity and backwards compatibility for the tested failure scenarios.
+
 ## Configuration and reusability
 
 The pipeline uses `config.py` to manage input and output paths,
