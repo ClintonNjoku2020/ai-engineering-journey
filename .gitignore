@@ -10,6 +10,9 @@ venv/
 .env
 .env.*
 
+# Allow safe environment configuration templates
+!.env.example
+
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
 

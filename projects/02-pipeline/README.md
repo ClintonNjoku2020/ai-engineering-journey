@@ -995,3 +995,376 @@ The nested GitHub API response was successfully transformed into a focused analy
 Nested lists, nullable metadata, numerical data types and datetime values were handled explicitly, with comments explaining the transformation decisions.
 
 All 48 automated tests passed, both pipeline profiles executed successfully, and backwards compatibility with the existing processing modules was preserved.
+### Task E – Secure Configuration and Reproducibility
+
+#### Objective
+
+Prepare the reusable data pipeline for secure and reproducible execution by another developer without exposing credentials, private configuration files or raw cached API responses.
+
+#### Environment Configuration
+
+The pipeline supports configuration through environment variables using Python's `os.getenv()` function.
+
+A safe `.env.example` template is provided in the repository root.
+
+| Environment variable | Default value | Purpose |
+|---|---|---|
+| `PIPELINE_PROFILE` | `penguins` | Select the CSV-based or GitHub API-based pipeline profile. |
+| `API_REFRESH` | `false` | Control whether the GitHub API response should be refreshed. |
+| `GITHUB_TOKEN` | Empty | Reserved for future authenticated API support; not currently consumed by the pipeline. |
+
+The application does not automatically load `.env` files.
+
+Environment variables can be supplied directly through the terminal or loaded manually from a trusted local configuration file.
+
+#### API Authentication Requirements
+
+The selected GitHub REST API endpoint is:
+
+`https://api.github.com/orgs/pandas-dev/repos`
+
+This endpoint provides public repository information and does not require an API token for the current implementation.
+
+On 2 December 2026, unauthenticated access was explicitly verified using a live HTTP request.
+
+The request returned HTTP 200 without an Authorization header and reported an unauthenticated rate limit of 60 requests.
+
+No personal access token is required to execute this project.
+
+If authenticated API support is introduced in the future, a GitHub personal access token can be created through:
+
+GitHub → Settings → Developer settings → Personal access tokens
+
+Official documentation:
+
+https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
+
+Any future authentication implementation should use appropriately restricted token permissions and retrieve credentials from protected environment variables rather than hard-coded values.
+
+The current pipeline does not read or transmit the reserved `GITHUB_TOKEN` variable.
+
+#### Environment-File Security
+
+The repository's `.gitignore` excludes private environment files, virtual environments, private keys, Python cache files and raw API response caches.
+
+The environment-file rules are:
+
+```gitignore
+.env
+.env.*
+!.env.example
+```
+
+The exception permits the safe configuration template to be committed while excluding private environment configuration.
+
+The raw GitHub API cache remains excluded through:
+
+```gitignore
+projects/02-pipeline/cache/
+```
+
+Real credentials must never be inserted into `.env.example` or committed to source control.
+
+#### Security Validation
+
+Eleven automated Git exclusion checks were executed successfully.
+
+The checks verified the exclusion of private environment files, virtual environment files, private keys, certificates and cached API responses.
+
+The safe `.env.example` template was confirmed to be permitted by Git.
+
+A manual tracked-file inventory and supplementary automated filename audit were conducted using `git ls-files`.
+
+| Security check | Observed result |
+|---|---|
+| Git exclusion checks | 11 passed |
+| Existing tracked files examined | 42 |
+| Suspicious tracked filenames detected | 0 |
+| Files considered for credential-pattern scanning | 43 |
+| Text files scanned | 40 |
+| Binary PNG files excluded from text scanning | 3 |
+| Potential credential-pattern findings | 0 |
+| Historically tracked sensitive filenames detected | 0 |
+
+The content-based audit searched for common GitHub tokens, OpenAI API keys, AWS access keys, Google API keys, private-key headers and potentially hard-coded credentials.
+
+Potential credential values were not displayed.
+
+These supplementary security checks reduce the risk of accidental credential exposure but do not constitute an exhaustive security audit.
+
+#### Dependency Management
+
+The project dependencies are recorded in the root `requirements.txt`.
+
+The following package versions were verified against the active development environment on 2 December 2026.
+
+| Package | Verified version |
+|---|---|
+| Pandas | 3.0.6 |
+| NumPy | 2.5.3 |
+| Requests | 2.34.2 |
+| Matplotlib | 3.11.2 |
+
+Pandas, NumPy and Requests are directly used by the Session 8 pipeline.
+
+Matplotlib is retained for the earlier data exploration project.
+
+The development environment uses Python 3.14.4.
+
+All four installed package versions matched their recorded requirements.
+
+Running `python -m pip check` reported no broken requirements.
+
+No additional dependencies were required for Task E.
+
+#### Running the Project from a Clean Clone
+
+The following instructions are intended for Linux, Ubuntu and Windows Subsystem for Linux using Bash.
+
+Prerequisites:
+
+- Git
+- Python 3.14.4, or a compatible Python version supporting the recorded dependencies
+- Python virtual environment support
+- Internet connectivity for dependency installation and initial API retrieval
+
+Clone the Session 8 feature branch:
+
+```bash
+git clone --branch feature/session8-api-fetch https://github.com/ClintonNjoku2020/ai-engineering-journey.git
+
+cd ai-engineering-journey
+```
+
+Create and activate a virtual environment:
+
+```bash
+python3 -m venv venv
+
+source venv/bin/activate
+```
+
+Install the recorded project dependencies:
+
+```bash
+python -m pip install --upgrade pip
+
+python -m pip install -r requirements.txt
+
+python -m pip check
+```
+
+#### Optional Local Environment Configuration
+
+From the repository root, create a private local configuration file:
+
+```bash
+cp .env.example .env
+```
+
+Review the local configuration and load it into the current Bash session:
+
+```bash
+set -a
+source .env
+set +a
+```
+
+Only source environment files from trusted sources because Bash executes their contents.
+
+The default configuration selects the penguins pipeline and disables forced API refresh.
+
+The local `.env` file is ignored by Git.
+
+No GitHub token is required.
+
+#### Run the CSV Pipeline
+
+Navigate to the reusable pipeline project:
+
+```bash
+cd projects/02-pipeline
+```
+
+Execute the penguins pipeline:
+
+```bash
+PIPELINE_PROFILE=penguins python pipeline.py
+```
+
+Inspect the output:
+
+```bash
+cat output/species_summary.csv
+```
+
+The validated penguins dataset contains 344 input records, of which 342 remain after cleaning.
+
+The pipeline generates summary statistics for three penguin species.
+
+#### Run the GitHub API Pipeline
+
+Execute:
+
+```bash
+PIPELINE_PROFILE=github API_REFRESH=false python pipeline.py
+```
+
+On a clean clone, the local API cache does not exist. The pipeline therefore retrieves the configured public API response and creates a local cache automatically.
+
+Inspect the generated summary:
+
+```bash
+cat output/github_summary.csv
+```
+
+The API response is cached locally at:
+
+`cache/github_repos.json`
+
+Because GitHub repository metadata can change over time, a newly retrieved dataset may produce different numerical summaries from those recorded during development.
+
+#### Reuse the Existing API Cache
+
+After a successful initial API retrieval, execute:
+
+```bash
+PIPELINE_PROFILE=github API_REFRESH=false python pipeline.py
+```
+
+A valid matching cache is reused without requiring another HTTP request.
+
+If the cache is missing, corrupted or associated with different request parameters, the pipeline attempts to retrieve fresh data.
+
+#### Force an API Refresh
+
+To deliberately retrieve current repository information, execute:
+
+```bash
+PIPELINE_PROFILE=github API_REFRESH=true python pipeline.py
+```
+
+This bypasses the existing cache and retrieves a fresh API response.
+
+Forced refresh should be used only when current API data is required.
+
+#### Execute the Automated Tests
+
+From `projects/02-pipeline`, run:
+
+```bash
+python -m unittest -v test_fetch
+```
+
+Run the original CSV pipeline regression tests:
+
+```bash
+PIPELINE_PROFILE=penguins python test_pipeline.py
+```
+
+The validated test suites contain:
+
+| Test suite | Number of tests |
+|---|---:|
+| Fetch and data preparation | 42 |
+| Original pipeline regression | 6 |
+| Total | 48 |
+
+The fetch tests use mocked HTTP responses, simulated records and temporary cache files. They do not depend on live GitHub API availability.
+
+#### Environment Template Validation
+
+The environment template was loaded in an isolated Bash subshell.
+
+The observed configuration was:
+
+| Configuration | Observed value |
+|---|---|
+| PIPELINE_PROFILE | penguins |
+| API_REFRESH | false |
+| GITHUB_TOKEN placeholder | Empty |
+| Configured pipeline profile | penguins |
+| Configured refresh flag | False |
+
+The application correctly recognised the supplied environment variables without requiring automatic `.env` loading or an API token.
+
+#### Key Learning Observation
+
+One unexpected observation during this assignment was that an API field containing an explicit JSON null value does not behave like a missing dictionary key.
+
+For example:
+
+```python
+record = {"language": None}
+
+record.get("language", "Unknown")
+```
+
+The expression returns `None` rather than `"Unknown"`.
+
+This demonstrated why API data preparation requires explicit null-handling policies instead of relying solely on dictionary default values.
+
+The assignment also demonstrated the importance of distinguishing temporary network failures from permanent HTTP errors, respecting API rate limits and preserving cached responses for reproducible analytical processing.
+
+#### Clean-Clone Reproducibility Validation
+
+On 2 December 2026, the committed Session 8 application was cloned into an isolated temporary directory to verify reproducibility independently of the original development environment.
+
+The tested Git commit was `0f86aa5`.
+
+The temporary clone initially contained no private environment file, virtual environment or cached GitHub API response.
+
+A fresh Python 3.14.4 virtual environment was created, and all dependencies recorded in the root `requirements.txt` were installed successfully.
+
+Running `python -m pip check` reported no broken requirements.
+
+| Validation activity | Observed result |
+|---|---|
+| Isolated Git clone | Successful |
+| Fresh virtual environment | Successful |
+| Installation of recorded dependencies | Successful |
+| Dependency integrity check | No broken requirements |
+| Fetch and preparation tests | 42/42 passed |
+| Original pipeline regression tests | 6/6 passed |
+| CSV pipeline execution | Successful |
+| Initial API retrieval | HTTP 200 |
+| Automatic cache creation | Successful |
+| Subsequent cache reuse | Successful |
+
+All 48 automated tests passed in the fresh environment.
+
+The penguins pipeline successfully loaded 344 records, retained 342 records after cleaning and produced the same three species summaries as the original development environment.
+
+The GitHub pipeline successfully retrieved ten repository records, transformed the response into a 16-column analytical dataset and generated summaries for three programming language groups.
+
+#### Fresh API Data Observation
+
+The newly retrieved API response produced the following summary:
+
+| Language | Repository count | Mean stars in thousands | Mean stars per KB |
+|---|---:|---:|---:|
+| Jupyter Notebook | 1 | 0.01 | 0.06 |
+| Python | 7 | 7.30 | 0.12 |
+| Unknown | 2 | 0.02 | 0.72 |
+
+The Python repository group's mean star count increased from 7.29 thousand in the original cached dataset to 7.30 thousand in the fresh response.
+
+The difference is consistent with the dynamic nature of external API data.
+
+This observation illustrates that reproducible processing does not necessarily produce identical numerical results when the external input data changes.
+
+Reusing an unchanged cached response supports repeatable analysis, whereas retrieving fresh API data enables analysis of more current repository information.
+
+The clean-clone test demonstrated that the application could be installed and executed successfully without relying on the original development environment or previously cached API data.
+
+#### Virtual Environment Path Verification
+
+During the clean-clone reproducibility test, Python 3.14.4 initially reported runtime warnings concerning unexpected values in `sys.prefix` and `sys.exec_prefix` when the virtual environment interpreter was invoked using a relative path containing parent-directory references.
+
+The interpreter was subsequently invoked using its absolute path.
+
+This resolved the virtual environment path warnings without requiring changes to the application or installed dependencies.
+
+The fresh virtual environment was successfully verified, and all 42 fetch and preparation tests passed in 0.128 seconds. All six original pipeline regression tests also passed.
+
+The final combined result was 48 successful automated tests with no virtual environment path warnings.
