@@ -1,0 +1,4 @@
+language,count,mean_stars_in_thousands,mean_stars_per_kb
+Jupyter Notebook,1,0.01,0.06
+Python,7,7.29,0.12
+Unknown,2,0.02,0.72
