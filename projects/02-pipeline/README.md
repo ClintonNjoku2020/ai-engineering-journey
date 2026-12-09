@@ -1571,3 +1571,432 @@ The standalone experiment provides a reproducible
 demonstration of the importance of selecting encoding
 techniques that reflect the semantic meaning of the
 underlying data.
+
+
+### Task C – Data Leakage Audit
+
+#### Objective
+
+The objective of this audit is to assess whether each
+dataset column contains information that would
+legitimately be available before a prediction is made.
+
+The audit distinguishes target leakage, temporal
+leakage, preprocessing leakage, geographical shortcut
+learning and feature redundancy.
+
+#### Selected Prediction Problem
+
+The proposed supervised machine learning problem is
+multiclass penguin species classification.
+
+The target variable is `species`, with three possible
+outcomes: Adelie, Chinstrap and Gentoo.
+
+The proposed application predicts a penguin's species
+using information available before classification.
+
+The following operational assumptions apply:
+
+- Physical measurements are collected before prediction.
+- Measurement collection does not require prior
+  knowledge of the species classification.
+- The island of observation is known before prediction.
+- Recorded sex is suitable for prediction only if it
+  is obtained independently of species identification.
+- The actual species label is unavailable to the model
+  when making a prediction.
+
+The original data collection chronology cannot be
+established from the CSV alone. These assumptions must
+therefore be verified before real-world deployment.
+
+#### Dataset Inventory
+
+| Dataset characteristic | Observed value |
+|---|---:|
+| Original observations | 344 |
+| Cleaned observations | 342 |
+| Original columns | 7 |
+| Engineered columns | 8 |
+| Total audited columns | 15 |
+| Target columns | 1 |
+| Candidate predictor columns | 14 |
+| Explicit identifier columns | 0 |
+| Missing target values | 0 |
+
+#### Formal Column-Level Leakage Audit
+
+| Column | Availability classification | Justification | Modelling decision |
+|---|---|---|---|
+| species | Outcome; leakage if used as input | Actual species classification is the prediction target. | Target only. |
+| island | Conditionally safe before outcome | Observation location may be known before prediction but is strongly associated with species. | Evaluate geographical shortcut risk. |
+| bill_length_mm | Safe before outcome under stated assumptions | Direct physical measurement. | Include in baseline. |
+| bill_depth_mm | Safe before outcome under stated assumptions | Direct physical measurement. | Include in baseline. |
+| flipper_length_mm | Safe before outcome under stated assumptions | Direct physical measurement. | Include in baseline. |
+| body_mass_g | Safe before outcome under stated assumptions | Direct physical measurement. | Include in baseline. |
+| sex | Availability unverified; potential leakage | Independent availability before species identification has not been established. | Initially exclude. |
+| mass_kg | Safe before outcome under stated assumptions | Deterministic conversion of body_mass_g. | Exclude redundant conversion. |
+| mass_per_flipper | Safe before outcome under stated assumptions | Derived from body mass and flipper length. | Evaluate experimentally. |
+| bill_ratio | Safe before outcome under stated assumptions | Derived from bill length and bill depth. | Evaluate experimentally. |
+| is_male | Availability unverified; potential leakage | Inherits the availability limitations of the original sex column. | Initially exclude. |
+| island_Biscoe | Conditionally safe before outcome | Deterministic indicator derived from island. | Evaluate geographical shortcut risk. |
+| island_Dream | Conditionally safe before outcome | Deterministic indicator derived from island. | Evaluate geographical shortcut risk. |
+| island_Torgersen | Conditionally safe before outcome | Deterministic indicator derived from island. | Evaluate geographical shortcut risk. |
+| mass_band | Safe before outcome under stated assumptions | Derived from predefined body mass boundaries. | Evaluate experimentally. |
+
+All 15 dataset columns were classified.
+
+No explicit identifier-only columns were present.
+
+The `species` column must never be included in the
+predictor matrix. It is retained exclusively as the
+supervised learning target.
+
+#### Audit Classification Summary
+
+| Classification | Column count |
+|---|---:|
+| Safe under stated assumptions | 8 |
+| Conditionally safe location features | 4 |
+| Availability unverified | 2 |
+| Outcome; prohibited as predictor | 1 |
+| Identifier only | 0 |
+| Total | 15 |
+
+No columns were omitted or classified more than once.
+
+#### Geographical Shortcut Learning
+
+The relationship between island and species was
+investigated using a cross-tabulation.
+
+| Island | Adelie | Chinstrap | Gentoo | Total |
+|---|---:|---:|---:|---:|
+| Biscoe | 44 | 0 | 123 | 167 |
+| Dream | 56 | 68 | 0 | 124 |
+| Torgersen | 51 | 0 | 0 | 51 |
+| Total | 151 | 68 | 123 | 342 |
+
+All Gentoo observations occurred on Biscoe.
+
+All Chinstrap observations occurred on Dream.
+
+All Torgersen observations belonged to the Adelie
+species.
+
+A descriptive classification rule that predicts the
+majority species on each island would correctly
+classify 242 of the 342 observations, corresponding
+to an apparent accuracy of 70.76%.
+
+Always predicting the overall majority class, Adelie,
+would produce an apparent accuracy of 44.15%.
+
+These figures were calculated from the complete
+dataset and do not represent independently evaluated
+model performance.
+
+The findings demonstrate a substantial potential
+geographical shortcut.
+
+Island information is not automatically target
+leakage if the location is legitimately known before
+prediction. However, excessive reliance on location
+may reduce generalisation to other geographical
+settings or changing species distributions.
+
+Future models should therefore be compared with and
+without island-related features.
+
+#### Sex Availability and Missingness
+
+The relationship between recorded sex and species was
+also investigated.
+
+| Species | Female | Male | Unknown | Missing percentage |
+|---|---:|---:|---:|---:|
+| Adelie | 73 | 73 | 5 | 3.31% |
+| Chinstrap | 34 | 34 | 0 | 0.00% |
+| Gentoo | 58 | 61 | 4 | 3.25% |
+| Total | 165 | 168 | 9 | 2.63% |
+
+The binary `is_male` feature correctly preserves the
+original sex information and all nine missing values.
+
+The absence of missing sex values among Chinstrap
+observations may reflect differences in the data
+collection process.
+
+This observation does not establish leakage by itself.
+
+Because the independent availability of recorded sex
+before species prediction has not been established,
+both `sex` and `is_male` are initially excluded from
+the proposed modelling feature sets.
+
+#### Engineered Feature Provenance
+
+Independent calculations verified all eight engineered
+features against their original source columns.
+
+| Engineered feature | Source columns | Transformation |
+|---|---|---|
+| mass_kg | body_mass_g | Divide by 1000 and round to two decimal places. |
+| mass_per_flipper | body_mass_g, flipper_length_mm | Calculate mass-to-flipper ratio. |
+| bill_ratio | bill_length_mm, bill_depth_mm | Calculate bill length-to-depth ratio. |
+| is_male | sex | Fixed binary encoding with missing values preserved. |
+| island_Biscoe | island | One-hot indicator for Biscoe. |
+| island_Dream | island | One-hot indicator for Dream. |
+| island_Torgersen | island | One-hot indicator for Torgersen. |
+| mass_band | body_mass_g | Apply predefined body mass boundaries. |
+
+None of the engineered feature calculations directly
+uses the target variable.
+
+This establishes computational independence from the
+target column but does not establish the original
+data collection chronology.
+
+#### Feature Redundancy
+
+Pearson correlation analysis identified several strong
+relationships between numerical features.
+
+| Feature pair | Pearson correlation |
+|---|---:|
+| body_mass_g and mass_kg | 0.999997 |
+| body_mass_g and mass_per_flipper | 0.9616 |
+| body_mass_g and flipper_length_mm | 0.8712 |
+| flipper_length_mm and bill_ratio | 0.8050 |
+| bill_length_mm and bill_ratio | 0.7803 |
+| bill_depth_mm and bill_ratio | -0.7842 |
+
+The body mass columns are almost perfectly correlated
+because mass_kg is derived directly from body_mass_g.
+
+Rounding the converted values explains the small
+departure from a correlation of exactly 1.0.
+
+Feature redundancy is not itself data leakage.
+
+However, redundant features may contribute to
+multicollinearity, unnecessary model complexity or
+disproportionate weighting of related measurements.
+
+The analytical dataset retains both mass
+representations, but the proposed baseline model
+uses only body_mass_g.
+
+#### Proposed Future Modelling Feature Sets
+
+Three progressively expanded feature sets were
+constructed and structurally validated.
+
+Model A – Conservative baseline:
+
+- bill_length_mm
+- bill_depth_mm
+- flipper_length_mm
+- body_mass_g
+
+Model B – Engineered physical features:
+
+- All Model A features.
+- mass_per_flipper
+- bill_ratio
+
+Model C – Location-enhanced features:
+
+- All Model B features.
+- island_Biscoe
+- island_Dream
+- island_Torgersen
+
+| Model | Predictor dimensions | Target dimensions | Missing predictors |
+|---|---|---|---:|
+| Model A | 342 x 4 | 342 | 0 |
+| Model B | 342 x 6 | 342 | 0 |
+| Model C | 342 x 9 | 342 | 0 |
+
+The target variable was excluded from all three
+predictor matrices.
+
+These are proposed future experiments rather than
+trained or evaluated predictive models.
+
+#### Preprocessing Leakage Experiment
+
+A controlled StandardScaler experiment was conducted
+using body_mass_g and flipper_length_mm.
+
+The dataset was partitioned using a stratified
+80:20 train-test split with random_state=42.
+
+| Species | Training | Test |
+|---|---:|---:|
+| Adelie | 121 | 30 |
+| Chinstrap | 54 | 14 |
+| Gentoo | 98 | 25 |
+| Total | 273 | 69 |
+
+Two preprocessing approaches were compared:
+
+1. Incorrect: fit StandardScaler on all 342 observations.
+2. Correct: fit StandardScaler exclusively on the
+   273 training observations and transform both
+   partitions using the learned parameters.
+
+The following scaler parameters were observed.
+
+| Feature | Full-data mean | Training mean | Full-data standard deviation | Training standard deviation |
+|---|---:|---:|---:|---:|
+| body_mass_g | 4201.754386 | 4209.798535 | 800.781229 | 798.618115 |
+| flipper_length_mm | 200.915205 | 200.948718 | 14.041141 | 13.882458 |
+
+The effect on identical transformed training
+observations was measured.
+
+| Feature | Mean absolute difference | Maximum absolute difference |
+|---|---:|---:|
+| body_mass_g | 0.010045 | 0.015152 |
+| flipper_length_mm | 0.010293 | 0.025953 |
+
+Training-only standardisation produced approximately
+zero means and unit population standard deviations
+for both training features.
+
+The transformed test dataset did not have exactly
+zero means or unit standard deviations, which is
+expected when using training-derived parameters.
+
+All nine preprocessing leakage checks passed.
+
+#### Test-Data Contamination Experiment
+
+A second controlled experiment modified a copy of the
+test dataset in memory.
+
+The copied body mass values were increased by
+10000 grams, and copied flipper lengths were increased
+by 100 millimetres.
+
+The original training observations remained unchanged.
+
+| Feature | Safe mean before | Safe mean after | Leaked mean before | Leaked mean after |
+|---|---:|---:|---:|---:|
+| body_mass_g | 4209.7985 | 4209.7985 | 4201.7544 | 6219.2982 |
+| flipper_length_mm | 200.9487 | 200.9487 | 200.9152 | 221.0906 |
+
+The training-only scaler retained identical means,
+standard deviations and training transformations.
+
+The full-data scaler was influenced by the artificial
+changes to test observations.
+
+All five contamination experiment checks passed.
+
+This demonstrates that incorrectly fitted
+preprocessing allows held-out observations to
+influence the training representation.
+
+The experiment demonstrates preprocessing contamination,
+not a measured change in predictive accuracy.
+
+No predictive model was trained.
+
+#### Leakage Mitigation Policies
+
+| Risk | Mitigation |
+|---|---|
+| Target leakage | Separate species into y and exclude it from X. |
+| Temporal leakage | Use only information independently available before prediction. |
+| Scaling leakage | Fit statistical scalers exclusively on training data. |
+| Imputation leakage | Learn replacement values exclusively from training data. |
+| Encoding leakage | Learn data-dependent category mappings from training data only. |
+| Feature selection leakage | Perform data-driven feature selection within training or cross-validation folds. |
+| Geographical shortcuts | Compare models with and without island features. |
+| Unverified sex availability | Initially exclude sex and is_male. |
+| Group leakage | Apply group-aware splitting if repeated individuals can be identified. |
+| Evaluation leakage | Reserve independent held-out data for final evaluation. |
+| Feature redundancy | Avoid unnecessary duplication of equivalent measurements. |
+
+Future fitted preprocessing and model training should
+be combined using Scikit-learn Pipeline and, where
+appropriate, ColumnTransformer.
+
+Deterministic row-level transformations do not require
+statistical fitting, provided their definitions are
+established independently of held-out evaluation data.
+
+The fixed feature definitions should remain unchanged
+during model evaluation.
+
+#### Data-Type Restoration
+
+Reloading the engineered CSV changes certain
+pandas-specific data types.
+
+The nullable Int64 representation of is_male is
+inferred as float64 when the CSV is reloaded.
+
+The ordered categorical mass_band feature is
+inferred as a string.
+
+This is expected because CSV files do not preserve
+pandas-specific data-type metadata.
+
+Explicit type restoration will be required when
+preparing these features for future machine learning.
+
+#### Audit Limitations
+
+The original data collection chronology and the
+availability of individual-level identifiers have
+not been independently established.
+
+The absence of overlapping row indices does not
+prove the absence of repeated individual observations.
+
+The complete dataset has already been explored
+during feature engineering and leakage analysis.
+Consequently, the illustrative test split used here
+should not be treated as a pristine independent
+evaluation dataset.
+
+Future model assessment should use an appropriate
+validation strategy and, where possible, genuinely
+unseen observations.
+
+#### Dataset and Project Integrity
+
+SHA-256 checksum verification confirmed that the
+engineered dataset remained unchanged throughout
+the audit experiments.
+
+The dependency integrity check reported no broken
+requirements.
+
+All 14 preprocessing and contamination experiment
+checks passed successfully.
+
+No pipeline source files or stored datasets were
+modified during the analytical experiments.
+
+#### Task C Outcome
+
+The leakage audit classified all 15 dataset columns
+and identified the information-availability conditions
+required for safe model development.
+
+The audit distinguished target leakage from
+geographical shortcut learning, uncertain feature
+availability and feature redundancy.
+
+The controlled experiments demonstrated why statistical
+preprocessing must be fitted exclusively on training
+data.
+
+These findings establish a documented foundation for
+leakage-aware supervised machine learning in subsequent
+sessions.
