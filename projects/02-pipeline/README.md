@@ -1379,6 +1379,376 @@ deterministic feature engineering, categorical encoding,
 data leakage assessment and numerical feature scaling
 in preparation for supervised machine learning.
 
+
+### Task A – Build Your Feature Function
+
+#### Objective
+
+The objective of Task A is to extend the reusable
+data pipeline with deterministic feature engineering
+in preparation for supervised machine learning.
+
+The implementation introduces derived numerical
+features, binary encoding, one-hot encoding and
+fixed-boundary categorical binning.
+
+Each transformation is supported by an explanation
+of its expected real-world predictive signal.
+
+#### Feature Engineering Architecture
+
+The existing add_features function was preserved
+to maintain compatibility with the previously
+validated pipeline profiles.
+
+A new engineer_features function was introduced
+in features.py.
+
+The processing sequence for the penguins profile is:
+
+    Load data
+        -> Validate data
+        -> Clean data
+        -> Add inherited derived features
+        -> Engineer Session 9 features
+        -> Export engineered dataset
+        -> Generate species summary
+
+The engineered dataset is exported to:
+
+    output/penguins_engineered.csv
+
+The original species summary continues to be
+exported to:
+
+    output/species_summary.csv
+
+The engineer_features function is applied only
+to the penguins profile.
+
+The existing GitHub API profile retains its
+previous transformation and summary behaviour.
+
+#### Dataset Transformation
+
+| Processing stage | Rows | Columns |
+|---|---:|---:|
+| Original dataset | 344 | 7 |
+| Cleaned dataset | 342 | 7 |
+| Inherited derived features added | 342 | 9 |
+| Session 9 features added | 342 | 15 |
+| Exported engineered dataset | 342 | 15 |
+
+Two observations containing incomplete required
+measurements were removed during cleaning.
+
+Feature engineering preserved all 342 cleaned
+observations and their original seven columns.
+
+Two inherited derived features and six Session 9
+features produce eight engineered columns in total.
+
+#### Inherited Derived Features
+
+The existing add_features function creates two
+numerical features.
+
+| Feature | Transformation | Unit |
+|---|---|---|
+| mass_kg | body_mass_g / 1000 | kg |
+| mass_per_flipper | body_mass_g / flipper_length_mm | g/mm |
+
+Both features are rounded to two decimal places.
+
+The mass-to-flipper ratio uses NumPy vectorised
+division rather than a Python row-by-row loop.
+
+The mass conversion provides an alternative
+measurement unit, while the ratio may describe
+body size relative to flipper length.
+
+The existing function remains configuration-driven
+to support the validated pipeline profiles.
+
+#### Session 9 Derived Numerical Feature
+
+The bill_ratio feature is calculated as:
+
+    bill_ratio = bill_length_mm / bill_depth_mm
+
+The result is rounded to two decimal places
+and stored as float64.
+
+The ratio is dimensionless because both source
+measurements use millimetres.
+
+Different bill shapes may reflect species-specific
+feeding adaptations.
+
+The derived ratio therefore represents a potential
+predictive signal that should be evaluated through
+future controlled modelling experiments.
+
+#### Binary Encoding
+
+The recorded sex column is converted into a
+nullable binary feature named is_male.
+
+| Original category | Encoded value |
+|---|---:|
+| Male | 1 |
+| Female | 0 |
+| Missing | NA |
+
+Whitespace and capitalisation are normalised
+before applying the predefined mapping.
+
+The resulting column uses pandas nullable Int64.
+
+Missing values are preserved instead of treating
+unknown sex as female or learning an imputation
+value from the complete dataset.
+
+| Encoded value | Observations |
+|---|---:|
+| 1 | 168 |
+| 0 | 165 |
+| Missing | 9 |
+| Total | 342 |
+
+Sexual dimorphism may explain variation in
+physical measurements within species.
+
+However, Task C identified uncertainty regarding
+the availability of recorded sex before species
+classification.
+
+The feature is therefore retained in the analytical
+dataset but initially excluded from proposed
+predictive models.
+
+#### One-Hot Encoding
+
+Island is a nominal categorical variable with
+no inherent numerical ordering.
+
+A predefined category schema is used:
+
+- Biscoe
+- Dream
+- Torgersen
+
+The implementation uses pandas Categorical and
+get_dummies to create three integer indicators.
+
+| Island | island_Biscoe | island_Dream | island_Torgersen |
+|---|---:|---:|---:|
+| Biscoe | 1 | 0 | 0 |
+| Dream | 0 | 1 | 0 |
+| Torgersen | 0 | 0 | 1 |
+
+The schema remains consistent even when a
+supported category is absent from an input subset.
+
+Each observation contains exactly one active
+island indicator.
+
+| Feature | Active observations |
+|---|---:|
+| island_Biscoe | 167 |
+| island_Dream | 124 |
+| island_Torgersen | 51 |
+| Total | 342 |
+
+Island information may capture geographical
+species distributions and habitat preferences.
+
+Task C identifies the associated geographical
+shortcut risk and recommends future comparisons
+with and without location-related predictors.
+
+#### Fixed-Boundary Binning
+
+The mass_band feature converts continuous body
+mass into four ordered categories.
+
+The implementation uses pandas cut with the
+following fixed boundaries:
+
+    [0, 3500, 4500, 5500, 10000]
+
+The bins are right-inclusive and ordered.
+
+| Category | Body mass interval in grams | Observations |
+|---|---|---:|
+| light | (0, 3500] | 78 |
+| medium | (3500, 4500] | 149 |
+| heavy | (4500, 5500] | 87 |
+| very heavy | (5500, 10000] | 28 |
+| Total | | 342 |
+
+The categories represent broad body size groups
+and may help describe non-linear relationships.
+
+The boundaries are fixed engineering choices,
+not established biological classifications.
+
+Binning also reduces the precision available
+from the original continuous measurement.
+
+Its predictive usefulness remains unverified.
+
+#### Feature Engineering Validation
+
+The engineer_features function performs input
+validation before creating the additional features.
+
+It verifies:
+
+- Presence of all required source columns.
+- Numerical convertibility of physical measurements.
+- Absence of missing or infinite measurements.
+- Positive physical measurement values.
+- Supported recorded sex categories.
+- Supported island categories.
+- Absence of missing island values.
+- Valid body mass bin membership.
+
+Unsupported inputs raise descriptive ValueError
+exceptions.
+
+Unknown recorded sex values represented as missing
+data are deliberately preserved.
+
+The function operates on a copy of its input
+DataFrame to prevent unintended modification of
+the original data.
+
+#### Deterministic Transformation Behaviour
+
+The feature calculations use fixed mathematical
+operations and predefined category definitions.
+
+No statistical scaler, learned imputation value
+or target-dependent encoding is fitted during
+this stage.
+
+The same observation produces the same engineered
+features when transformed independently or as part
+of a supported subset.
+
+The species target is not used by the feature
+engineering calculations.
+
+The feature definitions must remain fixed during
+future model evaluation to avoid evaluation leakage.
+
+#### Example Engineered Observation
+
+The first cleaned observation produces the
+following engineered feature values.
+
+| Feature | Value |
+|---|---|
+| mass_kg | 3.75 |
+| mass_per_flipper | 20.72 |
+| bill_ratio | 2.09 |
+| is_male | 1 |
+| island_Biscoe | 0 |
+| island_Dream | 0 |
+| island_Torgersen | 1 |
+| mass_band | medium |
+
+This observation demonstrates all four Session 9
+feature engineering categories.
+
+#### Pipeline Integration and Compatibility
+
+The penguins profile exports the row-level
+engineered dataset separately from its existing
+species summary.
+
+The species summary remained byte-for-byte
+unchanged during the original integration checks.
+
+The GitHub API profile does not invoke the
+penguin-specific engineer_features function.
+
+The cached GitHub workflow continued to process
+all ten repository observations and produce its
+existing three-group summary.
+
+The existing add_features and summarise interfaces
+were preserved.
+
+Penguin-specific feature definitions remain inside
+engineer_features. Broader domain-neutral
+configuration improvements remain separate
+architectural work.
+
+#### Automated Feature Engineering Tests
+
+A dedicated test_features.py suite was introduced
+with 30 automated tests.
+
+The suite covers:
+
+- Numerical feature calculations.
+- Nullable binary encoding.
+- One-hot encoding and category consistency.
+- Ordered mass-band boundaries.
+- Invalid input handling.
+- Deterministic transformations.
+- Target independence.
+- DataFrame immutability.
+- Real-dataset feature distributions.
+- Pipeline integration and summary preservation.
+
+The original pipeline and API fetch test suites
+were also preserved.
+
+| Test suite | Tests passed |
+|---|---:|
+| test_pipeline.py | 6 |
+| test_fetch.py | 42 |
+| test_features.py | 30 |
+| Total | 78 |
+
+#### Running the Feature Engineering Pipeline
+
+From the repository root:
+
+```bash
+cd projects/02-pipeline
+PIPELINE_PROFILE=penguins python pipeline.py
+```
+
+Run the dedicated feature engineering tests:
+
+```bash
+PIPELINE_PROFILE=penguins python test_features.py
+```
+
+The expected engineered dataset contains
+342 observations and 15 columns.
+
+#### Task A Outcome
+
+The reusable pipeline was successfully extended
+with six deterministic Session 9 features while
+preserving its two inherited derived features.
+
+All eight engineered columns are documented in
+the feature dictionary under Task E.
+
+The engineered dataset provides an analytical
+foundation for future supervised learning but
+is not a model-ready predictor matrix.
+
+Target separation, feature selection and
+training-only fitted preprocessing remain
+necessary before model training.
+
 ### Task B – The Encoding Mistake
 
 #### Objective
@@ -2756,3 +3126,465 @@ existing automated regression tests passed.
 These findings provide a foundation for selecting
 appropriate preprocessing techniques during
 future supervised machine learning development.
+
+
+### Task E – Feature Dictionary and Final Documentation
+
+#### Objective
+
+The objective of Task E is to document the
+meaning, origin, data type, transformation
+method and intended purpose of every engineered
+feature.
+
+The feature dictionary provides a reproducible
+reference for future supervised machine learning
+development.
+
+It distinguishes persistent engineered features
+from temporary experimental representations.
+
+#### Engineered Dataset Overview
+
+The engineered Palmer Penguins dataset contains
+342 observations and 15 columns.
+
+| Column classification | Count |
+|---|---:|
+| Original dataset columns | 7 |
+| Inherited derived features | 2 |
+| Session 9 engineered features | 6 |
+| Total columns | 15 |
+
+All eight persistent engineered features are
+documented below.
+
+#### Comprehensive Feature Dictionary
+
+| Feature | Feature type | In-memory dtype | Source columns | Transformation | Unit or representation |
+|---|---|---|---|---|---|
+| mass_kg | Continuous numerical conversion | float64 | body_mass_g | Divide by 1000 and round to two decimal places | kg |
+| mass_per_flipper | Derived numerical ratio | float64 | body_mass_g, flipper_length_mm | Divide body mass by flipper length and round to two decimal places | g/mm |
+| bill_ratio | Derived numerical ratio | float64 | bill_length_mm, bill_depth_mm | Divide bill length by bill depth and round to two decimal places | Dimensionless |
+| is_male | Nullable binary encoding | Int64 | sex | Male = 1, female = 0, missing = NA | Binary |
+| island_Biscoe | Nominal one-hot encoding | int64 | island | Biscoe = 1, otherwise 0 | Binary |
+| island_Dream | Nominal one-hot encoding | int64 | island | Dream = 1, otherwise 0 | Binary |
+| island_Torgersen | Nominal one-hot encoding | int64 | island | Torgersen = 1, otherwise 0 | Binary |
+| mass_band | Ordered categorical binning | category | body_mass_g | Apply four fixed right-inclusive body mass intervals | Ordered category |
+
+The first two features are inherited from the
+existing add_features function.
+
+The remaining six are generated by the Session 9
+engineer_features function.
+
+#### Expected Feature Signal and Modelling Purpose
+
+| Feature | Expected predictive signal or analytical purpose | Initial modelling decision |
+|---|---|---|
+| mass_kg | Interpretable body size in kilograms | Exclude redundant measurement conversion |
+| mass_per_flipper | Body mass relative to flipper length may describe species-specific body proportions | Evaluate experimentally |
+| bill_ratio | Relative bill shape may reflect species-specific feeding adaptations | Evaluate experimentally |
+| is_male | Sexual dimorphism may explain physical size variation within species | Initially exclude pending availability verification |
+| island_Biscoe | Observation location may reflect geographical species distribution | Evaluate geographical shortcut risk |
+| island_Dream | Observation location may reflect geographical species distribution | Evaluate geographical shortcut risk |
+| island_Torgersen | Observation location may reflect geographical species distribution | Evaluate geographical shortcut risk |
+| mass_band | Broad body size categories may capture non-linear measurement patterns | Evaluate experimentally |
+
+The expected predictive signals are engineering
+hypotheses.
+
+They do not establish that adding these features
+improves predictive accuracy.
+
+Feature usefulness must be evaluated using
+appropriate training and validation procedures.
+
+#### Verified Feature Inventory
+
+The following statistics were generated directly
+from the in-memory engineered DataFrame and its
+exported CSV representation.
+
+| Feature | In-memory dtype | CSV-inferred dtype | Non-missing | Missing | Unique non-missing values | Completeness |
+|---|---|---|---:|---:|---:|---:|
+| mass_kg | float64 | float64 | 342 | 0 | 94 | 100.0000% |
+| mass_per_flipper | float64 | float64 | 342 | 0 | 266 | 100.0000% |
+| bill_ratio | float64 | float64 | 342 | 0 | 141 | 100.0000% |
+| is_male | Int64 | float64 | 333 | 9 | 2 | 97.3684% |
+| island_Biscoe | int64 | int64 | 342 | 0 | 2 | 100.0000% |
+| island_Dream | int64 | int64 | 342 | 0 | 2 | 100.0000% |
+| island_Torgersen | int64 | int64 | 342 | 0 | 2 | 100.0000% |
+| mass_band | category | str | 342 | 0 | 4 | 100.0000% |
+
+Seven of the eight engineered features have
+complete observations.
+
+The nine missing is_male values are intentional
+and represent unknown recorded sex.
+
+#### Numerical Feature Statistics
+
+| Feature | Minimum | Maximum | Mean | Unit |
+|---|---:|---:|---:|---|
+| mass_kg | 2.70 | 6.30 | 4.201784 | kg |
+| mass_per_flipper | 14.06 | 28.51 | 20.776930 | g/mm |
+| bill_ratio | 1.64 | 3.61 | 2.605643 | Dimensionless |
+
+These statistics describe the validated
+engineered dataset.
+
+They are not statistical parameters fitted
+for predictive model preprocessing.
+
+#### Binary Feature Definition
+
+The is_male feature uses a predefined mapping.
+
+| Encoded value | Meaning | Observations |
+|---|---|---:|
+| 1 | Male | 168 |
+| 0 | Female | 165 |
+| NA | Unknown | 9 |
+| Total | | 342 |
+
+Missing values must not be silently converted
+to zero because zero represents female.
+
+If the feature becomes eligible for future
+prediction, any required statistical imputation
+must be fitted exclusively on training data.
+
+#### One-Hot Feature Definitions
+
+| Feature | Value of one means | Active observations |
+|---|---|---:|
+| island_Biscoe | Observation occurred on Biscoe | 167 |
+| island_Dream | Observation occurred on Dream | 124 |
+| island_Torgersen | Observation occurred on Torgersen | 51 |
+| Total | | 342 |
+
+Each feature has a value of zero when the
+observation belongs to another supported island.
+
+The sum of the three indicators equals one
+for every validated observation.
+
+The predefined category schema prevents column
+loss when an island is absent from a subset.
+
+Missing and unsupported island categories are
+rejected rather than silently encoded.
+
+#### Ordered Categorical Feature Definition
+
+The mass_band feature preserves the following
+natural category ordering.
+
+| Ordered category | Lower boundary excluded | Upper boundary included | Observations |
+|---|---:|---:|---:|
+| light | 0 | 3500 | 78 |
+| medium | 3500 | 4500 | 149 |
+| heavy | 4500 | 5500 | 87 |
+| very heavy | 5500 | 10000 | 28 |
+| Total | | | 342 |
+
+All boundaries are expressed in grams.
+
+The categories are ordered as:
+
+    light < medium < heavy < very heavy
+
+A future numerical representation must preserve
+the intended semantics of these categories.
+
+Arbitrary equally spaced numerical codes should
+not be assumed to represent equal physical
+differences between adjacent categories.
+
+#### Missing-Value and Invalid-Input Policies
+
+| Feature group | Missing-value policy | Invalid-input policy |
+|---|---|---|
+| Numerical derived features | Required measurements must be available after cleaning | Reject invalid measurements and zero denominators |
+| Nullable binary encoding | Preserve unknown recorded sex as missing | Reject unsupported non-missing categories |
+| Island one-hot encoding | Missing island values are not accepted | Reject unsupported island categories |
+| Ordered mass bands | Required body mass must be available | Reject masses outside supported intervals |
+
+The feature engineering stage does not learn
+statistical imputation parameters from the
+complete dataset.
+
+#### Feature Leakage and Redundancy Considerations
+
+All eight engineered features are calculated
+without directly using the species target.
+
+The Task C leakage audit establishes the
+following initial modelling decisions.
+
+| Feature group | Main consideration |
+|---|---|
+| mass_kg | Near-perfect redundancy with body_mass_g |
+| mass_per_flipper and bill_ratio | Deterministic physical features under stated measurement assumptions |
+| is_male | Independent availability before classification remains unverified |
+| Island indicators | Potential geographical shortcut learning |
+| mass_band | Fixed deterministic transformation with information loss through binning |
+
+The original data collection chronology has
+not been independently established.
+
+Feature availability must therefore be verified
+before deployment in a real prediction system.
+
+The species target must remain separate from
+the predictor matrix.
+
+#### Temporary Experimental Representations
+
+Tasks B and D introduced additional numerical
+representations for controlled experiments.
+
+These are not additional persistent columns
+in penguins_engineered.csv.
+
+| Experimental representation | Feature type | Purpose |
+|---|---|---|
+| Incorrect numerical island encoding | Arbitrary nominal integer codes | Demonstrate artificial numerical ordering and distances |
+| Alternative numerical island encoding | Alternative arbitrary integer codes | Demonstrate sensitivity to arbitrary category mappings |
+| Experimental island one-hot representation | Binary indicators | Compare equal categorical distances |
+| Standardised body mass | Continuous numerical | Demonstrate zero-centred unit-variance training representation |
+| Standardised flipper length | Continuous numerical | Demonstrate zero-centred unit-variance training representation |
+| Min-max scaled body mass | Continuous numerical | Demonstrate fixed training output range |
+| Min-max scaled flipper length | Continuous numerical | Demonstrate fixed training output range |
+
+The arbitrary numerical island encodings must
+not be incorporated into the production
+predictor matrix.
+
+The scaling representations are produced
+in memory for experimental comparison.
+
+Future model preprocessing should fit any
+required scalers exclusively on training data.
+
+#### CSV Data-Type Preservation
+
+CSV files preserve stored values but do not
+preserve pandas-specific schema metadata.
+
+Two engineered features require explicit
+data-type restoration after CSV loading.
+
+| Feature | CSV-inferred dtype | Required restored dtype |
+|---|---|---|
+| is_male | float64 | Nullable Int64 |
+| mass_band | str | Ordered category |
+
+The initial feature inventory comparison
+identified a mismatch between pandas NA and
+floating-point NaN representations.
+
+The discrepancy affected the nine missing
+is_male observations.
+
+A corrected validation compared missing-value
+positions independently and restored the
+original engineered data types.
+
+The following example demonstrates schema
+restoration after loading the exported CSV.
+
+```python
+import pandas as pd
+
+df = pd.read_csv(
+    "output/penguins_engineered.csv"
+)
+
+df["is_male"] = df["is_male"].astype("Int64")
+
+mass_band_dtype = pd.CategoricalDtype(
+    categories=[
+        "light",
+        "medium",
+        "heavy",
+        "very heavy",
+    ],
+    ordered=True,
+)
+
+df["mass_band"] = df["mass_band"].astype(
+    mass_band_dtype
+)
+```
+
+This example assumes that the CSV has already
+been validated against the expected feature
+schema.
+
+The restoration is performed in memory and
+does not overwrite the stored dataset.
+
+#### Corrected Feature Inventory Validation
+
+The corrected validation experiment passed
+all 12 checks.
+
+| Validation check | Result |
+|---|---|
+| All eight engineered features identified | PASS |
+| Expected dataset dimensions | PASS |
+| Column schemas match | PASS |
+| Nullable binary dtype verified | PASS |
+| Ordered categorical dtype verified | PASS |
+| Nine unknown sex values preserved | PASS |
+| Exactly one island indicator per row | PASS |
+| All missing-value positions match | PASS |
+| Engineered data types restored | PASS |
+| All in-memory and CSV values match | PASS |
+| Seven remaining features complete | PASS |
+| Original exported DataFrame unchanged | PASS |
+
+The missing is_male values occurred at the
+following zero-based row positions:
+
+    [7, 8, 9, 10, 46, 245, 285, 323, 335]
+
+All missing-value positions matched between
+the regenerated in-memory DataFrame and the
+exported CSV.
+
+All 15 columns and 342 rows were compared
+successfully after the relevant schema
+restoration.
+
+Floating-point values were compared using
+relative and absolute tolerances of 1e-10.
+
+The SHA-256 checksum confirmed that the
+stored engineered dataset remained unchanged.
+
+#### Session 9 Implementation Summary
+
+| Assignment task | Main deliverable |
+|---|---|
+| Task A | Deterministic feature engineering and 342-row analytical dataset |
+| Task B | Nominal encoding comparison and artificial distance analysis |
+| Task C | Column-level leakage audit and preprocessing leakage experiments |
+| Task D | Training-only numerical scaling and decision tree precision analysis |
+| Task E | Comprehensive feature dictionary and final documentation |
+
+The Session 9 implementation extends the
+existing reusable pipeline without replacing
+its previously validated interfaces.
+
+The penguins and GitHub profiles retain
+their distinct processing requirements.
+
+#### Automated Regression Test Summary
+
+| Test suite | Tests passed |
+|---|---:|
+| test_pipeline.py | 6 |
+| test_fetch.py | 42 |
+| test_features.py | 30 |
+| Total | 78 |
+
+All 78 automated regression tests passed
+during the latest completed regression run.
+
+The standalone experimental and documentation
+checks are recorded separately from the
+automated regression test suites.
+
+#### Reproducing Session 9
+
+From the repository root, activate the existing
+virtual environment and install the recorded
+dependencies where necessary.
+
+```bash
+source venv/bin/activate
+python -m pip install -r requirements.txt
+cd projects/02-pipeline
+```
+
+Generate the engineered penguins dataset:
+
+```bash
+PIPELINE_PROFILE=penguins python pipeline.py
+```
+
+Run the categorical encoding comparison:
+
+```bash
+python encoding_experiment.py
+```
+
+Run the numerical scaling comparison:
+
+```bash
+python scaling_experiment.py
+```
+
+Execute the automated regression tests:
+
+```bash
+PIPELINE_PROFILE=penguins python test_pipeline.py
+python test_fetch.py
+PIPELINE_PROFILE=penguins python test_features.py
+```
+
+A cached GitHub pipeline run can be reproduced
+when a valid cached API response is available:
+
+```bash
+PIPELINE_PROFILE=github API_REFRESH=false python pipeline.py
+```
+
+If the API cache is unavailable or invalid,
+the GitHub pipeline may require network access.
+
+#### Current Limitations and Future Work
+
+The engineered dataset is an analytical dataset,
+not a final model-ready predictor matrix.
+
+Future supervised learning development should:
+
+- Separate the species target from predictors.
+- Verify feature availability before prediction.
+- Fit statistical preprocessing on training data only.
+- Compare raw and engineered physical features.
+- Evaluate geographical shortcut risks.
+- Investigate the eligibility of recorded sex.
+- Avoid unnecessary redundant measurements.
+- Evaluate whether fixed mass bands add value.
+- Use appropriate validation and genuinely unseen data where available.
+
+The domain-neutral configuration refactor remains
+separate future architectural work.
+
+The decision tree scaling experiment is an
+educational comparison rather than independent
+evidence of generalisation performance.
+
+#### Task E Outcome
+
+The comprehensive feature dictionary documents
+all eight persistent engineered features and
+their expected analytical or predictive purposes.
+
+The documentation records transformation
+definitions, data types, missing-value handling,
+feature provenance and leakage considerations.
+
+The corrected inventory validation confirms
+equivalence between the regenerated in-memory
+dataset and the stored CSV after appropriate
+schema restoration.
+
+The completed Session 9 implementation provides
+a documented and tested foundation for subsequent
+supervised machine learning development.
