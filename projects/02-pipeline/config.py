@@ -62,6 +62,9 @@ if PIPELINE_PROFILE == "penguins":
     INPUT_PATH = DATA_DIR / "penguins.csv"
     OUTPUT_PATH = OUTPUT_DIR / "species_summary.csv"
 
+    # Row-level engineered dataset for future machine learning.
+    ENGINEERED_OUTPUT_PATH = OUTPUT_DIR / "penguins_engineered.csv"
+
     REQUIRED_COLUMNS = [
         "species",
         "island",
@@ -104,6 +107,9 @@ elif PIPELINE_PROFILE == "github":
 
     INPUT_PATH = None
     OUTPUT_PATH = OUTPUT_DIR / "github_summary.csv"
+
+    # Session 9 row-level feature export is penguins-specific.
+    ENGINEERED_OUTPUT_PATH = None
 
     REQUIRED_COLUMNS = [
         "name",

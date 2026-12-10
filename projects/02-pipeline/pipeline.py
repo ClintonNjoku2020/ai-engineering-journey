@@ -8,6 +8,7 @@ from config import (
     DATA_SOURCE,
     INPUT_PATH,
     OUTPUT_PATH,
+    ENGINEERED_OUTPUT_PATH,
     API_URL,
     API_PARAMS,
     API_CACHE_PATH,
@@ -17,7 +18,11 @@ from config import (
 )
 
 from cleaning import load_data, validate_data, clean_data
-from features import add_features, summarise
+from features import (
+    add_features,
+    engineer_features,
+    summarise,
+)
 from fetch import fetch_dataset
 
 
@@ -62,8 +67,32 @@ def run_pipeline():
     # Step 3: Clean data.
     cleaned_df = clean_data(df)
 
-    # Step 4: Generate derived features.
+
+    # Step 4: Generate existing profile-based derived features.
     featured_df = add_features(cleaned_df)
+
+    # Step 4A: Engineer additional penguin features for modelling.
+    # Keep profile-specific transformations separate so the
+    # existing GitHub API workflow remains unchanged.
+    if PIPELINE_PROFILE == "penguins":
+        featured_df = engineer_features(featured_df)
+
+        # Save row-level observations for future machine learning.
+        if ENGINEERED_OUTPUT_PATH is not None:
+            ENGINEERED_OUTPUT_PATH.parent.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
+
+            featured_df.to_csv(
+                ENGINEERED_OUTPUT_PATH,
+                index=False,
+            )
+
+            logger.info(
+                "Engineered dataset saved to %s",
+                ENGINEERED_OUTPUT_PATH,
+            )
 
     # Step 5: Generate summary statistics.
     summary = summarise(featured_df)

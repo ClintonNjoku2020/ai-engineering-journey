@@ -1368,3 +1368,2223 @@ This resolved the virtual environment path warnings without requiring changes to
 The fresh virtual environment was successfully verified, and all 42 fetch and preparation tests passed in 0.128 seconds. All six original pipeline regression tests also passed.
 
 The final combined result was 48 successful automated tests with no virtual environment path warnings.
+
+
+---
+
+## Session 9 – Feature Engineering
+
+Session 9 extends the reusable data pipeline with
+deterministic feature engineering, categorical encoding,
+data leakage assessment and numerical feature scaling
+in preparation for supervised machine learning.
+
+
+### Task A – Build Your Feature Function
+
+#### Objective
+
+The objective of Task A is to extend the reusable
+data pipeline with deterministic feature engineering
+in preparation for supervised machine learning.
+
+The implementation introduces derived numerical
+features, binary encoding, one-hot encoding and
+fixed-boundary categorical binning.
+
+Each transformation is supported by an explanation
+of its expected real-world predictive signal.
+
+#### Feature Engineering Architecture
+
+The existing add_features function was preserved
+to maintain compatibility with the previously
+validated pipeline profiles.
+
+A new engineer_features function was introduced
+in features.py.
+
+The processing sequence for the penguins profile is:
+
+    Load data
+        -> Validate data
+        -> Clean data
+        -> Add inherited derived features
+        -> Engineer Session 9 features
+        -> Export engineered dataset
+        -> Generate species summary
+
+The engineered dataset is exported to:
+
+    output/penguins_engineered.csv
+
+The original species summary continues to be
+exported to:
+
+    output/species_summary.csv
+
+The engineer_features function is applied only
+to the penguins profile.
+
+The existing GitHub API profile retains its
+previous transformation and summary behaviour.
+
+#### Dataset Transformation
+
+| Processing stage | Rows | Columns |
+|---|---:|---:|
+| Original dataset | 344 | 7 |
+| Cleaned dataset | 342 | 7 |
+| Inherited derived features added | 342 | 9 |
+| Session 9 features added | 342 | 15 |
+| Exported engineered dataset | 342 | 15 |
+
+Two observations containing incomplete required
+measurements were removed during cleaning.
+
+Feature engineering preserved all 342 cleaned
+observations and their original seven columns.
+
+Two inherited derived features and six Session 9
+features produce eight engineered columns in total.
+
+#### Inherited Derived Features
+
+The existing add_features function creates two
+numerical features.
+
+| Feature | Transformation | Unit |
+|---|---|---|
+| mass_kg | body_mass_g / 1000 | kg |
+| mass_per_flipper | body_mass_g / flipper_length_mm | g/mm |
+
+Both features are rounded to two decimal places.
+
+The mass-to-flipper ratio uses NumPy vectorised
+division rather than a Python row-by-row loop.
+
+The mass conversion provides an alternative
+measurement unit, while the ratio may describe
+body size relative to flipper length.
+
+The existing function remains configuration-driven
+to support the validated pipeline profiles.
+
+#### Session 9 Derived Numerical Feature
+
+The bill_ratio feature is calculated as:
+
+    bill_ratio = bill_length_mm / bill_depth_mm
+
+The result is rounded to two decimal places
+and stored as float64.
+
+The ratio is dimensionless because both source
+measurements use millimetres.
+
+Different bill shapes may reflect species-specific
+feeding adaptations.
+
+The derived ratio therefore represents a potential
+predictive signal that should be evaluated through
+future controlled modelling experiments.
+
+#### Binary Encoding
+
+The recorded sex column is converted into a
+nullable binary feature named is_male.
+
+| Original category | Encoded value |
+|---|---:|
+| Male | 1 |
+| Female | 0 |
+| Missing | NA |
+
+Whitespace and capitalisation are normalised
+before applying the predefined mapping.
+
+The resulting column uses pandas nullable Int64.
+
+Missing values are preserved instead of treating
+unknown sex as female or learning an imputation
+value from the complete dataset.
+
+| Encoded value | Observations |
+|---|---:|
+| 1 | 168 |
+| 0 | 165 |
+| Missing | 9 |
+| Total | 342 |
+
+Sexual dimorphism may explain variation in
+physical measurements within species.
+
+However, Task C identified uncertainty regarding
+the availability of recorded sex before species
+classification.
+
+The feature is therefore retained in the analytical
+dataset but initially excluded from proposed
+predictive models.
+
+#### One-Hot Encoding
+
+Island is a nominal categorical variable with
+no inherent numerical ordering.
+
+A predefined category schema is used:
+
+- Biscoe
+- Dream
+- Torgersen
+
+The implementation uses pandas Categorical and
+get_dummies to create three integer indicators.
+
+| Island | island_Biscoe | island_Dream | island_Torgersen |
+|---|---:|---:|---:|
+| Biscoe | 1 | 0 | 0 |
+| Dream | 0 | 1 | 0 |
+| Torgersen | 0 | 0 | 1 |
+
+The schema remains consistent even when a
+supported category is absent from an input subset.
+
+Each observation contains exactly one active
+island indicator.
+
+| Feature | Active observations |
+|---|---:|
+| island_Biscoe | 167 |
+| island_Dream | 124 |
+| island_Torgersen | 51 |
+| Total | 342 |
+
+Island information may capture geographical
+species distributions and habitat preferences.
+
+Task C identifies the associated geographical
+shortcut risk and recommends future comparisons
+with and without location-related predictors.
+
+#### Fixed-Boundary Binning
+
+The mass_band feature converts continuous body
+mass into four ordered categories.
+
+The implementation uses pandas cut with the
+following fixed boundaries:
+
+    [0, 3500, 4500, 5500, 10000]
+
+The bins are right-inclusive and ordered.
+
+| Category | Body mass interval in grams | Observations |
+|---|---|---:|
+| light | (0, 3500] | 78 |
+| medium | (3500, 4500] | 149 |
+| heavy | (4500, 5500] | 87 |
+| very heavy | (5500, 10000] | 28 |
+| Total | | 342 |
+
+The categories represent broad body size groups
+and may help describe non-linear relationships.
+
+The boundaries are fixed engineering choices,
+not established biological classifications.
+
+Binning also reduces the precision available
+from the original continuous measurement.
+
+Its predictive usefulness remains unverified.
+
+#### Feature Engineering Validation
+
+The engineer_features function performs input
+validation before creating the additional features.
+
+It verifies:
+
+- Presence of all required source columns.
+- Numerical convertibility of physical measurements.
+- Absence of missing or infinite measurements.
+- Positive physical measurement values.
+- Supported recorded sex categories.
+- Supported island categories.
+- Absence of missing island values.
+- Valid body mass bin membership.
+
+Unsupported inputs raise descriptive ValueError
+exceptions.
+
+Unknown recorded sex values represented as missing
+data are deliberately preserved.
+
+The function operates on a copy of its input
+DataFrame to prevent unintended modification of
+the original data.
+
+#### Deterministic Transformation Behaviour
+
+The feature calculations use fixed mathematical
+operations and predefined category definitions.
+
+No statistical scaler, learned imputation value
+or target-dependent encoding is fitted during
+this stage.
+
+The same observation produces the same engineered
+features when transformed independently or as part
+of a supported subset.
+
+The species target is not used by the feature
+engineering calculations.
+
+The feature definitions must remain fixed during
+future model evaluation to avoid evaluation leakage.
+
+#### Example Engineered Observation
+
+The first cleaned observation produces the
+following engineered feature values.
+
+| Feature | Value |
+|---|---|
+| mass_kg | 3.75 |
+| mass_per_flipper | 20.72 |
+| bill_ratio | 2.09 |
+| is_male | 1 |
+| island_Biscoe | 0 |
+| island_Dream | 0 |
+| island_Torgersen | 1 |
+| mass_band | medium |
+
+This observation demonstrates all four Session 9
+feature engineering categories.
+
+#### Pipeline Integration and Compatibility
+
+The penguins profile exports the row-level
+engineered dataset separately from its existing
+species summary.
+
+The species summary remained byte-for-byte
+unchanged during the original integration checks.
+
+The GitHub API profile does not invoke the
+penguin-specific engineer_features function.
+
+The cached GitHub workflow continued to process
+all ten repository observations and produce its
+existing three-group summary.
+
+The existing add_features and summarise interfaces
+were preserved.
+
+Penguin-specific feature definitions remain inside
+engineer_features. Broader domain-neutral
+configuration improvements remain separate
+architectural work.
+
+#### Automated Feature Engineering Tests
+
+A dedicated test_features.py suite was introduced
+with 30 automated tests.
+
+The suite covers:
+
+- Numerical feature calculations.
+- Nullable binary encoding.
+- One-hot encoding and category consistency.
+- Ordered mass-band boundaries.
+- Invalid input handling.
+- Deterministic transformations.
+- Target independence.
+- DataFrame immutability.
+- Real-dataset feature distributions.
+- Pipeline integration and summary preservation.
+
+The original pipeline and API fetch test suites
+were also preserved.
+
+| Test suite | Tests passed |
+|---|---:|
+| test_pipeline.py | 6 |
+| test_fetch.py | 42 |
+| test_features.py | 30 |
+| Total | 78 |
+
+#### Running the Feature Engineering Pipeline
+
+From the repository root:
+
+```bash
+cd projects/02-pipeline
+PIPELINE_PROFILE=penguins python pipeline.py
+```
+
+Run the dedicated feature engineering tests:
+
+```bash
+PIPELINE_PROFILE=penguins python test_features.py
+```
+
+The expected engineered dataset contains
+342 observations and 15 columns.
+
+#### Task A Outcome
+
+The reusable pipeline was successfully extended
+with six deterministic Session 9 features while
+preserving its two inherited derived features.
+
+All eight engineered columns are documented in
+the feature dictionary under Task E.
+
+The engineered dataset provides an analytical
+foundation for future supervised learning but
+is not a model-ready predictor matrix.
+
+Target separation, feature selection and
+training-only fitted preprocessing remain
+necessary before model training.
+
+### Task B – The Encoding Mistake
+
+#### Objective
+
+The objective of this experiment is to demonstrate why
+assigning arbitrary numerical values to nominal
+categorical variables can introduce artificial
+relationships that may mislead machine learning
+algorithms.
+
+#### Selected Nominal Variable
+
+The `island` column in the Palmer Penguins dataset was
+selected because its three categories have no inherent
+numerical ordering.
+
+The validated engineered dataset contains 342
+observations and 15 columns.
+
+| Island | Observations |
+|---|---:|
+| Biscoe | 167 |
+| Dream | 124 |
+| Torgersen | 51 |
+| Total | 342 |
+
+No missing island values were present in the dataset.
+
+#### Experimental Implementation
+
+The standalone `encoding_experiment.py` script compares
+three representations of the same nominal variable:
+
+- Incorrect numerical encoding using arbitrary values
+  of 0, 1 and 2.
+- An alternative numerical mapping to demonstrate the
+  effect of arbitrary category reassignment.
+- Correct full one-hot encoding using three independent
+  binary indicator columns.
+
+The deliberately incorrect numerical encoding is
+isolated from the validated data pipeline and is used
+exclusively for educational experimentation.
+
+#### Side-by-Side Encoding Comparison
+
+| Island | Incorrect numeric | Alternative numeric | island_Biscoe | island_Dream | island_Torgersen |
+|---|---:|---:|---:|---:|---:|
+| Biscoe | 0 | 1 | 1 | 0 | 0 |
+| Dream | 1 | 2 | 0 | 1 | 0 |
+| Torgersen | 2 | 0 | 0 | 0 | 1 |
+
+All 342 observations were preserved in the comparison
+dataset, which contains six columns and no missing
+encoded values.
+
+The one-hot representation exactly matches the
+corresponding features generated by the validated
+Session 9 feature engineering function.
+
+#### Euclidean Distance Comparison
+
+Pairwise Euclidean distances were calculated for each
+encoding representation.
+
+| Island pair | Original numeric | Alternative numeric | Full one-hot |
+|---|---:|---:|---:|
+| Biscoe – Dream | 1.0000 | 1.0000 | 1.4142 |
+| Biscoe – Torgersen | 2.0000 | 1.0000 | 1.4142 |
+| Dream – Torgersen | 1.0000 | 2.0000 | 1.4142 |
+
+The original numerical mapping makes Biscoe and
+Torgersen appear twice as distant as Biscoe and Dream.
+
+Changing the numerical assignments alters two of the
+three pairwise distances without changing the underlying
+island observations.
+
+In contrast, full, unweighted one-hot encoding produces
+an equal Euclidean distance of approximately 1.4142
+(square root of two) between every pair of distinct
+categories.
+
+#### Why Incorrect Numerical Encoding Is Problematic
+
+The island column is a nominal categorical variable with
+no inherent numerical ordering. Assigning Biscoe, Dream
+and Torgersen the values 0, 1 and 2 introduces an
+artificial ranking and unequal distances between
+categories. The experiment demonstrated that these
+relationships change when the arbitrary numerical
+assignments are changed, despite the underlying data
+remaining identical. Full one-hot encoding avoids
+imposing these unsupported ordinal relationships by
+representing each category independently. This is
+particularly important for distance-based algorithms
+such as K-Nearest Neighbours and K-Means clustering,
+which use numerical distances to determine similarity
+between observations.
+
+#### Potential Impact on Machine Learning Algorithms
+
+| Algorithm | Potential effect of incorrect numerical encoding |
+|---|---|
+| K-Nearest Neighbours | Artificial category distances may influence neighbour selection. |
+| K-Means clustering | Arbitrary numerical distances may distort cluster assignments. |
+| Linear regression | Numerical category codes may impose an unsupported linear trend. |
+| Logistic regression | Numerical category codes may impose an artificial relationship in the linear predictor. |
+| Decision trees | Numerical thresholds may impose arbitrary category groupings. |
+
+The experiment demonstrates mathematical distortion
+rather than a measured change in predictive accuracy.
+No predictive model was trained as part of this task.
+
+Numerical ordinal encoding remains appropriate for
+variables with a genuine and meaningful ordering.
+
+#### Running the Encoding Experiment
+
+From the repository root, execute:
+
+```bash
+cd projects/02-pipeline
+
+python encoding_experiment.py
+```
+
+The experiment uses the existing validated dataset:
+
+```text
+output/penguins_engineered.csv
+```
+
+If the engineered dataset needs to be regenerated,
+execute:
+
+```bash
+PIPELINE_PROFILE=penguins python pipeline.py
+
+python encoding_experiment.py
+```
+
+#### Experimental Validation
+
+Eight assertions embedded within the experiment passed
+successfully.
+
+Ten additional independent validation checks also
+confirmed the following:
+
+| Validation activity | Observed result |
+|---|---|
+| Original DataFrame immutability | Passed |
+| Deterministic encoding | Passed |
+| Original numerical mapping | Passed |
+| Alternative numerical mapping | Passed |
+| One-hot schema consistency | Passed |
+| Missing column rejection | Passed |
+| Unsupported category rejection | Passed |
+| Missing island value rejection | Passed |
+| Numerical distance calculation | Passed |
+| One-hot distance calculation | Passed |
+
+All 18 experimental checks passed successfully.
+
+These experimental checks are separate from the
+existing 78 automated regression tests.
+
+#### Dataset Integrity Verification
+
+SHA-256 checksum verification confirmed that the
+original engineered dataset remained unchanged
+throughout the independent validation.
+
+The experiment did not modify the existing pipeline
+source files or introduce incorrectly encoded features
+into the main analytical dataset.
+
+#### Task B Outcome
+
+Task B demonstrated that arbitrary numerical encoding
+of nominal categories can introduce misleading
+mathematical relationships.
+
+The experiment confirmed that full one-hot encoding
+preserves an equal-distance representation of distinct
+island categories without imposing an artificial order.
+
+The standalone experiment provides a reproducible
+demonstration of the importance of selecting encoding
+techniques that reflect the semantic meaning of the
+underlying data.
+
+
+### Task C – Data Leakage Audit
+
+#### Objective
+
+The objective of this audit is to assess whether each
+dataset column contains information that would
+legitimately be available before a prediction is made.
+
+The audit distinguishes target leakage, temporal
+leakage, preprocessing leakage, geographical shortcut
+learning and feature redundancy.
+
+#### Selected Prediction Problem
+
+The proposed supervised machine learning problem is
+multiclass penguin species classification.
+
+The target variable is `species`, with three possible
+outcomes: Adelie, Chinstrap and Gentoo.
+
+The proposed application predicts a penguin's species
+using information available before classification.
+
+The following operational assumptions apply:
+
+- Physical measurements are collected before prediction.
+- Measurement collection does not require prior
+  knowledge of the species classification.
+- The island of observation is known before prediction.
+- Recorded sex is suitable for prediction only if it
+  is obtained independently of species identification.
+- The actual species label is unavailable to the model
+  when making a prediction.
+
+The original data collection chronology cannot be
+established from the CSV alone. These assumptions must
+therefore be verified before real-world deployment.
+
+#### Dataset Inventory
+
+| Dataset characteristic | Observed value |
+|---|---:|
+| Original observations | 344 |
+| Cleaned observations | 342 |
+| Original columns | 7 |
+| Engineered columns | 8 |
+| Total audited columns | 15 |
+| Target columns | 1 |
+| Candidate predictor columns | 14 |
+| Explicit identifier columns | 0 |
+| Missing target values | 0 |
+
+#### Formal Column-Level Leakage Audit
+
+| Column | Availability classification | Justification | Modelling decision |
+|---|---|---|---|
+| species | Outcome; leakage if used as input | Actual species classification is the prediction target. | Target only. |
+| island | Conditionally safe before outcome | Observation location may be known before prediction but is strongly associated with species. | Evaluate geographical shortcut risk. |
+| bill_length_mm | Safe before outcome under stated assumptions | Direct physical measurement. | Include in baseline. |
+| bill_depth_mm | Safe before outcome under stated assumptions | Direct physical measurement. | Include in baseline. |
+| flipper_length_mm | Safe before outcome under stated assumptions | Direct physical measurement. | Include in baseline. |
+| body_mass_g | Safe before outcome under stated assumptions | Direct physical measurement. | Include in baseline. |
+| sex | Availability unverified; potential leakage | Independent availability before species identification has not been established. | Initially exclude. |
+| mass_kg | Safe before outcome under stated assumptions | Deterministic conversion of body_mass_g. | Exclude redundant conversion. |
+| mass_per_flipper | Safe before outcome under stated assumptions | Derived from body mass and flipper length. | Evaluate experimentally. |
+| bill_ratio | Safe before outcome under stated assumptions | Derived from bill length and bill depth. | Evaluate experimentally. |
+| is_male | Availability unverified; potential leakage | Inherits the availability limitations of the original sex column. | Initially exclude. |
+| island_Biscoe | Conditionally safe before outcome | Deterministic indicator derived from island. | Evaluate geographical shortcut risk. |
+| island_Dream | Conditionally safe before outcome | Deterministic indicator derived from island. | Evaluate geographical shortcut risk. |
+| island_Torgersen | Conditionally safe before outcome | Deterministic indicator derived from island. | Evaluate geographical shortcut risk. |
+| mass_band | Safe before outcome under stated assumptions | Derived from predefined body mass boundaries. | Evaluate experimentally. |
+
+All 15 dataset columns were classified.
+
+No explicit identifier-only columns were present.
+
+The `species` column must never be included in the
+predictor matrix. It is retained exclusively as the
+supervised learning target.
+
+#### Audit Classification Summary
+
+| Classification | Column count |
+|---|---:|
+| Safe under stated assumptions | 8 |
+| Conditionally safe location features | 4 |
+| Availability unverified | 2 |
+| Outcome; prohibited as predictor | 1 |
+| Identifier only | 0 |
+| Total | 15 |
+
+No columns were omitted or classified more than once.
+
+#### Geographical Shortcut Learning
+
+The relationship between island and species was
+investigated using a cross-tabulation.
+
+| Island | Adelie | Chinstrap | Gentoo | Total |
+|---|---:|---:|---:|---:|
+| Biscoe | 44 | 0 | 123 | 167 |
+| Dream | 56 | 68 | 0 | 124 |
+| Torgersen | 51 | 0 | 0 | 51 |
+| Total | 151 | 68 | 123 | 342 |
+
+All Gentoo observations occurred on Biscoe.
+
+All Chinstrap observations occurred on Dream.
+
+All Torgersen observations belonged to the Adelie
+species.
+
+A descriptive classification rule that predicts the
+majority species on each island would correctly
+classify 242 of the 342 observations, corresponding
+to an apparent accuracy of 70.76%.
+
+Always predicting the overall majority class, Adelie,
+would produce an apparent accuracy of 44.15%.
+
+These figures were calculated from the complete
+dataset and do not represent independently evaluated
+model performance.
+
+The findings demonstrate a substantial potential
+geographical shortcut.
+
+Island information is not automatically target
+leakage if the location is legitimately known before
+prediction. However, excessive reliance on location
+may reduce generalisation to other geographical
+settings or changing species distributions.
+
+Future models should therefore be compared with and
+without island-related features.
+
+#### Sex Availability and Missingness
+
+The relationship between recorded sex and species was
+also investigated.
+
+| Species | Female | Male | Unknown | Missing percentage |
+|---|---:|---:|---:|---:|
+| Adelie | 73 | 73 | 5 | 3.31% |
+| Chinstrap | 34 | 34 | 0 | 0.00% |
+| Gentoo | 58 | 61 | 4 | 3.25% |
+| Total | 165 | 168 | 9 | 2.63% |
+
+The binary `is_male` feature correctly preserves the
+original sex information and all nine missing values.
+
+The absence of missing sex values among Chinstrap
+observations may reflect differences in the data
+collection process.
+
+This observation does not establish leakage by itself.
+
+Because the independent availability of recorded sex
+before species prediction has not been established,
+both `sex` and `is_male` are initially excluded from
+the proposed modelling feature sets.
+
+#### Engineered Feature Provenance
+
+Independent calculations verified all eight engineered
+features against their original source columns.
+
+| Engineered feature | Source columns | Transformation |
+|---|---|---|
+| mass_kg | body_mass_g | Divide by 1000 and round to two decimal places. |
+| mass_per_flipper | body_mass_g, flipper_length_mm | Calculate mass-to-flipper ratio. |
+| bill_ratio | bill_length_mm, bill_depth_mm | Calculate bill length-to-depth ratio. |
+| is_male | sex | Fixed binary encoding with missing values preserved. |
+| island_Biscoe | island | One-hot indicator for Biscoe. |
+| island_Dream | island | One-hot indicator for Dream. |
+| island_Torgersen | island | One-hot indicator for Torgersen. |
+| mass_band | body_mass_g | Apply predefined body mass boundaries. |
+
+None of the engineered feature calculations directly
+uses the target variable.
+
+This establishes computational independence from the
+target column but does not establish the original
+data collection chronology.
+
+#### Feature Redundancy
+
+Pearson correlation analysis identified several strong
+relationships between numerical features.
+
+| Feature pair | Pearson correlation |
+|---|---:|
+| body_mass_g and mass_kg | 0.999997 |
+| body_mass_g and mass_per_flipper | 0.9616 |
+| body_mass_g and flipper_length_mm | 0.8712 |
+| flipper_length_mm and bill_ratio | 0.8050 |
+| bill_length_mm and bill_ratio | 0.7803 |
+| bill_depth_mm and bill_ratio | -0.7842 |
+
+The body mass columns are almost perfectly correlated
+because mass_kg is derived directly from body_mass_g.
+
+Rounding the converted values explains the small
+departure from a correlation of exactly 1.0.
+
+Feature redundancy is not itself data leakage.
+
+However, redundant features may contribute to
+multicollinearity, unnecessary model complexity or
+disproportionate weighting of related measurements.
+
+The analytical dataset retains both mass
+representations, but the proposed baseline model
+uses only body_mass_g.
+
+#### Proposed Future Modelling Feature Sets
+
+Three progressively expanded feature sets were
+constructed and structurally validated.
+
+Model A – Conservative baseline:
+
+- bill_length_mm
+- bill_depth_mm
+- flipper_length_mm
+- body_mass_g
+
+Model B – Engineered physical features:
+
+- All Model A features.
+- mass_per_flipper
+- bill_ratio
+
+Model C – Location-enhanced features:
+
+- All Model B features.
+- island_Biscoe
+- island_Dream
+- island_Torgersen
+
+| Model | Predictor dimensions | Target dimensions | Missing predictors |
+|---|---|---|---:|
+| Model A | 342 x 4 | 342 | 0 |
+| Model B | 342 x 6 | 342 | 0 |
+| Model C | 342 x 9 | 342 | 0 |
+
+The target variable was excluded from all three
+predictor matrices.
+
+These are proposed future experiments rather than
+trained or evaluated predictive models.
+
+#### Preprocessing Leakage Experiment
+
+A controlled StandardScaler experiment was conducted
+using body_mass_g and flipper_length_mm.
+
+The dataset was partitioned using a stratified
+80:20 train-test split with random_state=42.
+
+| Species | Training | Test |
+|---|---:|---:|
+| Adelie | 121 | 30 |
+| Chinstrap | 54 | 14 |
+| Gentoo | 98 | 25 |
+| Total | 273 | 69 |
+
+Two preprocessing approaches were compared:
+
+1. Incorrect: fit StandardScaler on all 342 observations.
+2. Correct: fit StandardScaler exclusively on the
+   273 training observations and transform both
+   partitions using the learned parameters.
+
+The following scaler parameters were observed.
+
+| Feature | Full-data mean | Training mean | Full-data standard deviation | Training standard deviation |
+|---|---:|---:|---:|---:|
+| body_mass_g | 4201.754386 | 4209.798535 | 800.781229 | 798.618115 |
+| flipper_length_mm | 200.915205 | 200.948718 | 14.041141 | 13.882458 |
+
+The effect on identical transformed training
+observations was measured.
+
+| Feature | Mean absolute difference | Maximum absolute difference |
+|---|---:|---:|
+| body_mass_g | 0.010045 | 0.015152 |
+| flipper_length_mm | 0.010293 | 0.025953 |
+
+Training-only standardisation produced approximately
+zero means and unit population standard deviations
+for both training features.
+
+The transformed test dataset did not have exactly
+zero means or unit standard deviations, which is
+expected when using training-derived parameters.
+
+All nine preprocessing leakage checks passed.
+
+#### Test-Data Contamination Experiment
+
+A second controlled experiment modified a copy of the
+test dataset in memory.
+
+The copied body mass values were increased by
+10000 grams, and copied flipper lengths were increased
+by 100 millimetres.
+
+The original training observations remained unchanged.
+
+| Feature | Safe mean before | Safe mean after | Leaked mean before | Leaked mean after |
+|---|---:|---:|---:|---:|
+| body_mass_g | 4209.7985 | 4209.7985 | 4201.7544 | 6219.2982 |
+| flipper_length_mm | 200.9487 | 200.9487 | 200.9152 | 221.0906 |
+
+The training-only scaler retained identical means,
+standard deviations and training transformations.
+
+The full-data scaler was influenced by the artificial
+changes to test observations.
+
+All five contamination experiment checks passed.
+
+This demonstrates that incorrectly fitted
+preprocessing allows held-out observations to
+influence the training representation.
+
+The experiment demonstrates preprocessing contamination,
+not a measured change in predictive accuracy.
+
+No predictive model was trained.
+
+#### Leakage Mitigation Policies
+
+| Risk | Mitigation |
+|---|---|
+| Target leakage | Separate species into y and exclude it from X. |
+| Temporal leakage | Use only information independently available before prediction. |
+| Scaling leakage | Fit statistical scalers exclusively on training data. |
+| Imputation leakage | Learn replacement values exclusively from training data. |
+| Encoding leakage | Learn data-dependent category mappings from training data only. |
+| Feature selection leakage | Perform data-driven feature selection within training or cross-validation folds. |
+| Geographical shortcuts | Compare models with and without island features. |
+| Unverified sex availability | Initially exclude sex and is_male. |
+| Group leakage | Apply group-aware splitting if repeated individuals can be identified. |
+| Evaluation leakage | Reserve independent held-out data for final evaluation. |
+| Feature redundancy | Avoid unnecessary duplication of equivalent measurements. |
+
+Future fitted preprocessing and model training should
+be combined using Scikit-learn Pipeline and, where
+appropriate, ColumnTransformer.
+
+Deterministic row-level transformations do not require
+statistical fitting, provided their definitions are
+established independently of held-out evaluation data.
+
+The fixed feature definitions should remain unchanged
+during model evaluation.
+
+#### Data-Type Restoration
+
+Reloading the engineered CSV changes certain
+pandas-specific data types.
+
+The nullable Int64 representation of is_male is
+inferred as float64 when the CSV is reloaded.
+
+The ordered categorical mass_band feature is
+inferred as a string.
+
+This is expected because CSV files do not preserve
+pandas-specific data-type metadata.
+
+Explicit type restoration will be required when
+preparing these features for future machine learning.
+
+#### Audit Limitations
+
+The original data collection chronology and the
+availability of individual-level identifiers have
+not been independently established.
+
+The absence of overlapping row indices does not
+prove the absence of repeated individual observations.
+
+The complete dataset has already been explored
+during feature engineering and leakage analysis.
+Consequently, the illustrative test split used here
+should not be treated as a pristine independent
+evaluation dataset.
+
+Future model assessment should use an appropriate
+validation strategy and, where possible, genuinely
+unseen observations.
+
+#### Dataset and Project Integrity
+
+SHA-256 checksum verification confirmed that the
+engineered dataset remained unchanged throughout
+the audit experiments.
+
+The dependency integrity check reported no broken
+requirements.
+
+All 14 preprocessing and contamination experiment
+checks passed successfully.
+
+No pipeline source files or stored datasets were
+modified during the analytical experiments.
+
+#### Task C Outcome
+
+The leakage audit classified all 15 dataset columns
+and identified the information-availability conditions
+required for safe model development.
+
+The audit distinguished target leakage from
+geographical shortcut learning, uncertain feature
+availability and feature redundancy.
+
+The controlled experiments demonstrated why statistical
+preprocessing must be fitted exclusively on training
+data.
+
+These findings establish a documented foundation for
+leakage-aware supervised machine learning in subsequent
+sessions.
+
+
+### Task D – Scaling Comparison
+
+#### Objective
+
+The objective of this task is to investigate the
+effects of numerical feature scaling using
+StandardScaler and MinMaxScaler.
+
+The experiment compares the mean, population standard
+deviation, minimum and maximum of numerical features
+before and after scaling.
+
+A controlled decision tree experiment also investigates
+whether scaling changes model behaviour in practice.
+
+The experiment applies the data leakage prevention
+principles established during Task C.
+
+#### Selected Numerical Features
+
+The following two numerical features were selected
+from the engineered Palmer Penguins dataset.
+
+| Feature | Measurement unit | Minimum | Maximum |
+|---|---|---:|---:|
+| body_mass_g | Grams | 2700 | 6300 |
+| flipper_length_mm | Millimetres | 172 | 231 |
+
+The two features have substantially different numerical
+ranges, making them suitable for demonstrating the
+effects of feature scaling.
+
+Both features contain 342 finite observations, no
+missing values and non-zero variance.
+
+The target variable is species, which is excluded
+from the numerical predictor matrix.
+
+#### Experiment Implementation
+
+The standalone scaling_experiment.py script implements
+the numerical scaling comparison.
+
+The existing production pipeline and feature
+engineering functions remain unchanged.
+
+The script contains five reusable functions.
+
+| Function | Purpose |
+|---|---|
+| load_experiment_data | Load and validate the numerical predictors and target. |
+| calculate_statistics | Calculate mean, population standard deviation, minimum and maximum. |
+| scale_features | Fit a scaler on training data and transform both partitions. |
+| compare_statistics | Construct side-by-side raw and scaled statistics. |
+| run_experiment | Coordinate execution, validation and reporting. |
+
+The experiment does not overwrite the engineered
+dataset or export scaled observations into the
+production pipeline.
+
+#### Original Numerical Statistics
+
+The complete dataset contains 342 observations.
+
+| Feature | Mean | Population std | Sample std | Minimum | Maximum |
+|---|---:|---:|---:|---:|---:|
+| body_mass_g | 4201.754386 | 800.781229 | 801.954536 | 2700 | 6300 |
+| flipper_length_mm | 200.915205 | 14.041141 | 14.061714 | 172 | 231 |
+
+Population standard deviation is used consistently
+throughout the scaling comparison because
+StandardScaler uses the population variance
+convention, equivalent to ddof=0.
+
+Pandas calculates sample standard deviation by default
+using ddof=1.
+
+The distinction is important when validating
+standardised feature statistics.
+
+#### Leakage-Aware Dataset Partitioning
+
+The predictor matrix was partitioned before fitting
+either statistical transformation.
+
+The experiment uses a stratified 80:20 train-test
+split with random_state=42.
+
+| Species | Training | Test |
+|---|---:|---:|
+| Adelie | 121 | 30 |
+| Chinstrap | 54 | 14 |
+| Gentoo | 98 | 25 |
+| Total | 273 | 69 |
+
+The resulting predictor dimensions are:
+
+- Training dataset: 273 rows x 2 columns.
+- Test dataset: 69 rows x 2 columns.
+
+Both scalers are fitted exclusively on training
+observations.
+
+The test observations are transformed using the
+parameters learned from the training partition.
+
+The following implementation ensures that the
+test dataset does not influence scaler fitting:
+
+```python
+train_values = scaler.fit_transform(X_train)
+test_values = scaler.transform(X_test)
+```
+
+Calling fit_transform on the test dataset would
+learn a separate set of statistical parameters
+and produce an inconsistent representation.
+
+#### StandardScaler
+
+StandardScaler standardises numerical features by
+subtracting the training mean and dividing by the
+training population standard deviation.
+
+The transformation is:
+
+    z = (x - training_mean) / training_std
+
+For non-constant features, the transformed training
+data has approximately zero means and unit
+population standard deviations.
+
+Standardisation does not guarantee that a feature
+becomes normally distributed.
+
+The transformation preserves numerical ordering
+but does not impose a fixed output range.
+
+#### MinMaxScaler
+
+MinMaxScaler rescales numerical features into a
+specified interval.
+
+The default interval is zero to one.
+
+The transformation is:
+
+    x_scaled = (x - training_min) /
+               (training_max - training_min)
+
+The transformed training data has minimum values of
+zero and maximum values of one for non-constant
+features.
+
+Min-max normalisation does not necessarily produce
+a mean of 0.5.
+
+When clipping is disabled, transformed test
+observations may fall outside the interval [0, 1]
+if they exceed the learned training boundaries.
+
+#### Learned Scaler Parameters
+
+The following parameters were learned exclusively
+from the 273 training observations.
+
+| Feature | Training mean | Training std | Training minimum | Training maximum |
+|---|---:|---:|---:|---:|
+| body_mass_g | 4209.798535 | 798.618115 | 2700 | 6300 |
+| flipper_length_mm | 200.948718 | 13.882458 | 172 | 231 |
+
+In this particular partition, the training minimum
+and maximum values match the corresponding
+full-dataset boundaries.
+
+This is an observed property of the selected
+partition rather than an assumed requirement.
+
+#### Training Statistics Comparison
+
+| Representation | Feature | Mean | Population std | Minimum | Maximum |
+|---|---|---:|---:|---:|---:|
+| Raw | body_mass_g | 4209.798535 | 798.618115 | 2700 | 6300 |
+| Raw | flipper_length_mm | 200.948718 | 13.882458 | 172 | 231 |
+| StandardScaler | body_mass_g | 0.000000 | 1.000000 | -1.890514 | 2.617273 |
+| StandardScaler | flipper_length_mm | 0.000000 | 1.000000 | -2.085273 | 2.164695 |
+| MinMaxScaler | body_mass_g | 0.419388 | 0.221838 | 0.000000 | 1.000000 |
+| MinMaxScaler | flipper_length_mm | 0.490656 | 0.235296 | 0.000000 | 1.000000 |
+
+StandardScaler produced approximately zero training
+means and unit population standard deviations.
+
+MinMaxScaler successfully transformed both training
+features into the interval [0, 1].
+
+The min-max scaled means differed from 0.5,
+which is expected because min-max normalisation
+does not centre the data around its midpoint.
+
+#### Test Statistics Comparison
+
+| Representation | Feature | Mean | Population std | Minimum | Maximum |
+|---|---|---:|---:|---:|---:|
+| Raw | body_mass_g | 4169.927536 | 808.498560 | 2850 | 6000 |
+| Raw | flipper_length_mm | 200.782609 | 14.651378 | 176 | 230 |
+| StandardScaler | body_mass_g | -0.049925 | 1.012372 | -1.702689 | 2.241624 |
+| StandardScaler | flipper_length_mm | -0.011965 | 1.055388 | -1.797140 | 2.092661 |
+| MinMaxScaler | body_mass_g | 0.408313 | 0.224583 | 0.041667 | 0.916667 |
+| MinMaxScaler | flipper_length_mm | 0.487841 | 0.248328 | 0.067797 | 0.983051 |
+
+The standardised test dataset does not have exactly
+zero means or unit standard deviations.
+
+This is expected because both test features were
+transformed using parameters learned exclusively
+from training data.
+
+No test observations fell outside the interval
+[0, 1] after min-max scaling in this experiment.
+
+This does not guarantee that future observations
+will remain within the fitted training boundaries.
+
+#### Worked Scaling Example
+
+Dataset row index 110 has the following original
+measurements and transformed representations.
+
+| Representation | Body mass | Flipper length |
+|---|---:|---:|
+| Raw | 4600 | 191 |
+| StandardScaler | 0.488596 | -0.716640 |
+| MinMaxScaler | 0.527778 | 0.322034 |
+
+The same physical observation is represented
+differently by each scaling method.
+
+Both transformations preserve the underlying
+measurement information, subject to floating-point
+precision.
+
+#### Scaling Method Comparison
+
+| Property | StandardScaler | MinMaxScaler |
+|---|---|---|
+| Training mean | Approximately zero | Not necessarily 0.5 |
+| Training population std | One | Varies |
+| Training minimum | Varies | Zero |
+| Training maximum | Varies | One |
+| Negative values | Possible | Possible outside the fitted range |
+| Fixed training output range | No | Yes |
+| Preserves numerical ordering | Yes | Yes |
+| Sensitive to outliers | Yes | Yes |
+| Training-only fitting required | Yes | Yes |
+
+Scaling is particularly important for algorithms
+that depend on numerical distances, feature
+magnitudes or gradient-based optimisation.
+
+Examples include K-Nearest Neighbours, K-Means,
+Support Vector Machines and many neural networks.
+
+Scaling is also often beneficial for regularised
+linear and logistic regression models.
+
+#### Does Scaling Affect Decision Trees?
+
+Decision trees generally do not require numerical
+feature scaling.
+
+They construct partitions using feature ordering
+and decision thresholds rather than numerical
+distances between observations.
+
+For a non-constant numerical feature, both
+StandardScaler and MinMaxScaler apply increasing
+affine transformations.
+
+Under exact arithmetic, these transformations
+preserve feature ordering and equivalent
+candidate split partitions.
+
+Consequently, the same decision boundary can be
+represented in different numerical units without
+changing its mathematical meaning.
+
+However, practical implementations use
+finite-precision floating-point arithmetic.
+
+Small numerical differences can occasionally
+affect predictions near decision boundaries.
+
+#### Controlled Decision Tree Experiment
+
+Three DecisionTreeClassifier models were trained
+using identical observations and hyperparameters.
+
+Only the numerical representation of the input
+features differed.
+
+| Parameter | Value |
+|---|---|
+| Training observations | 273 |
+| Test observations | 69 |
+| Predictor features | body_mass_g and flipper_length_mm |
+| Target | species |
+| Criterion | gini |
+| Maximum depth | 3 |
+| Random state | 42 |
+
+The three representations were:
+
+1. Original unscaled numerical features.
+2. StandardScaler-transformed features.
+3. MinMaxScaler-transformed features.
+
+Both scalers were fitted exclusively on training
+data before the corresponding models were trained.
+
+The decision tree comparison was executed as a
+separate terminal experiment using functions from
+scaling_experiment.py.
+
+#### Decision Tree Performance Results
+
+| Representation | Training accuracy | Test accuracy | Tree depth | Leaves | Nodes |
+|---|---:|---:|---:|---:|---:|
+| Raw | 82.7839% | 78.2609% | 3 | 8 | 15 |
+| StandardScaler | 82.7839% | 78.2609% | 3 | 8 | 15 |
+| MinMaxScaler | 82.7839% | 79.7101% | 3 | 8 | 15 |
+
+The raw and standardised models correctly classified
+54 of the 69 test observations.
+
+The min-max scaled model correctly classified
+55 of the 69 test observations.
+
+The difference corresponds to approximately
+1.45 percentage points.
+
+All three models had identical tree depths,
+leaf counts and node counts.
+
+These structural summary statistics do not,
+by themselves, establish that all internal
+decision thresholds are identical.
+
+#### Decision Tree Feature Importance
+
+| Feature | Raw | StandardScaler | MinMaxScaler |
+|---|---:|---:|---:|
+| body_mass_g | 0.050388 | 0.050388 | 0.050388 |
+| flipper_length_mm | 0.949612 | 0.949612 | 0.949612 |
+
+The three decision trees produced identical
+impurity-based feature importance values at the
+reported precision.
+
+Flipper length contributed approximately 94.96%
+of the total feature importance.
+
+These values are specific to the experimental
+models and do not establish causal relationships.
+
+#### Prediction Agreement
+
+| Comparison | Matching predictions | Different predictions | Agreement |
+|---|---:|---:|---:|
+| Raw versus StandardScaler | 69 | 0 | 100.0000% |
+| Raw versus MinMaxScaler | 68 | 1 | 98.5507% |
+
+The standardised model produced identical test
+predictions to the raw model.
+
+The min-max scaled model produced one different
+prediction.
+
+This discrepancy was retained and investigated
+rather than suppressed or treated as an automatic
+experimental failure.
+
+#### Root Decision Threshold Comparison
+
+All three models selected flipper_length_mm
+as the root split feature.
+
+| Representation | Root threshold | Threshold in original units |
+|---|---:|---:|
+| Raw | 206.500000 | 206.5 mm |
+| StandardScaler | 0.399877 | Approximately 206.5 mm |
+| MinMaxScaler | 0.584746 | Approximately 206.5 mm |
+
+The results demonstrate that different numerical
+representations can describe equivalent physical
+decision boundaries.
+
+#### Floating-Point Precision Investigation
+
+A separate diagnostic experiment investigated
+the single prediction discrepancy between the
+raw and min-max scaled decision trees.
+
+The diagnostic identified dataset row index 235.
+
+| Property | Observed value |
+|---|---|
+| Body mass | 4150 grams |
+| Flipper length | 210 millimetres |
+| Actual species | Gentoo |
+| Raw prediction | Chinstrap |
+| MinMaxScaler prediction | Gentoo |
+
+The two trees had identical node counts, split
+features, left-child structures, right-child
+structures and training sample counts per node.
+
+The prediction divergence occurred at internal
+decision Node 8.
+
+| Property | Raw representation | MinMaxScaler representation |
+|---|---:|---:|
+| Observation value | 4150.000000000000 | 0.402777791023 |
+| Decision threshold | 4150.000000000000 | 0.402777776122 |
+| Value minus threshold | 0.000000000000 | 0.000000014901 |
+| Branch selected | Left | Right |
+| Final leaf | 10 | 13 |
+| Predicted species | Chinstrap | Gentoo |
+
+The raw observation lies exactly on the original
+decision threshold and therefore follows the
+left branch.
+
+After min-max scaling and conversion to the
+numerical precision used by the decision tree,
+the observation becomes fractionally greater
+than the learned threshold.
+
+The difference is approximately 1.4901e-8
+in the scaled representation.
+
+The min-max threshold converted back into
+original units was approximately 4149.999994
+grams instead of exactly 4150 grams.
+
+The verified decision paths were:
+
+    Raw:
+    Node 0 -> Node 8 -> Node 9 -> Leaf 10
+    Prediction: Chinstrap
+
+    MinMaxScaler:
+    Node 0 -> Node 8 -> Node 12 -> Leaf 13
+    Prediction: Gentoo
+
+This establishes floating-point precision at a
+decision boundary as the cause of the observed
+prediction discrepancy.
+
+Both manually reconstructed paths matched the
+leaves reported by the fitted models.
+
+The diagnostic experiment completed successfully.
+
+#### Decision Tree Experiment Conclusion
+
+Decision trees generally do not require feature
+scaling because increasing affine transformations
+preserve feature ordering and mathematically
+equivalent split partitions.
+
+The observed difference in one test prediction
+resulted from finite-precision numerical behaviour
+at a decision threshold.
+
+The additional correct prediction does not
+establish that MinMaxScaler generally improves
+decision tree performance.
+
+The results illustrate the distinction between
+mathematical properties and practical numerical
+implementations.
+
+The experiment was designed to compare scaling
+behaviour rather than optimise predictive accuracy.
+
+#### Experimental Validation
+
+The standalone scaling experiment passed all
+15 validation checks.
+
+| Validation check | Result |
+|---|---|
+| Expected train-test dimensions | PASS |
+| Disjoint training and test row indices | PASS |
+| Target excluded from predictors | PASS |
+| Training-only StandardScaler parameters | PASS |
+| Standardised training means approximately zero | PASS |
+| Standardised training deviations approximately one | PASS |
+| Training-only MinMaxScaler boundaries | PASS |
+| Normalised training minima equal zero | PASS |
+| Normalised training maxima equal one | PASS |
+| All transformed values finite | PASS |
+| Row indices and feature names preserved | PASS |
+| StandardScaler inverse transformation | PASS |
+| MinMaxScaler inverse transformation | PASS |
+| Original predictor data unchanged | PASS |
+| Feature ordering preserved | PASS |
+
+Both inverse transformations successfully
+reconstructed the original training and test
+measurements within numerical tolerance.
+
+The separate decision tree experiment passed
+all six validation checks.
+
+The subsequent decision-path diagnostic
+reproduced the prediction discrepancy and
+verified observation alignment.
+
+#### Dependency Management
+
+Scikit-learn was installed in the existing
+Session 9 virtual environment.
+
+The following library versions were verified.
+
+| Library | Version |
+|---|---|
+| Python | 3.14.4 |
+| NumPy | 2.5.3 |
+| Pandas | 3.0.6 |
+| Scikit-learn | 1.9.1 |
+| SciPy | 1.18.1 |
+
+Six newly installed dependency pins were added
+to the repository's root requirements.txt.
+
+| Package | Pinned version |
+|---|---|
+| cloudpickle | 3.1.3 |
+| joblib | 1.6.0 |
+| narwhals | 2.30.0 |
+| scikit-learn | 1.9.1 |
+| scipy | 1.18.1 |
+| threadpoolctl | 3.8.0 |
+
+The root requirements file increased from
+105 to 111 package pins.
+
+No previously recorded packages were removed
+or modified.
+
+All 111 package pins matched the active virtual
+environment.
+
+All seven requirements validation checks passed.
+
+The dependency integrity check reported no
+broken requirements.
+
+An offline installation dry run completed
+successfully in the existing environment.
+
+The separate requirements file belonging to
+projects/01-data-exploration was preserved.
+
+The dry run verifies compatibility with the
+current installed environment. It does not
+establish fresh installation compatibility
+across every operating system or Python version.
+
+#### Regression Testing
+
+The existing automated test suites were rerun
+following the dependency update.
+
+| Test suite | Tests passed |
+|---|---:|
+| test_pipeline.py | 6 |
+| test_fetch.py | 42 |
+| test_features.py | 30 |
+| Total | 78 |
+
+All 78 automated regression tests passed.
+
+The standalone scaling and decision tree
+experimental checks are separate from these
+78 automated regression tests.
+
+#### Running the Scaling Experiment
+
+From the repository root, activate the existing
+virtual environment and install the recorded
+dependencies where necessary.
+
+```bash
+source venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Navigate to the reusable pipeline project.
+
+```bash
+cd projects/02-pipeline
+```
+
+If the engineered dataset needs to be regenerated:
+
+```bash
+PIPELINE_PROFILE=penguins python pipeline.py
+```
+
+Execute the numerical scaling experiment:
+
+```bash
+python scaling_experiment.py
+```
+
+The script displays the raw and scaled training
+and test statistics, learned scaler parameters,
+sample transformations and validation results.
+
+The expected concluding output is:
+
+```text
+All 15 scaling experiment checks passed.
+```
+
+#### Reproducing the Decision Tree Comparison
+
+The following example reproduces the three-model
+decision tree comparison using the scaling
+experiment's reusable functions.
+
+Run this command from projects/02-pipeline.
+
+```bash
+python - <<'PY'
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import (
+    StandardScaler,
+    MinMaxScaler,
+)
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.metrics import accuracy_score
+
+from scaling_experiment import (
+    load_experiment_data,
+    scale_features,
+    TEST_SIZE,
+    RANDOM_STATE,
+)
+
+X, y = load_experiment_data()
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=TEST_SIZE,
+    random_state=RANDOM_STATE,
+    stratify=y,
+)
+
+representations = {
+    "Raw": (X_train, X_test),
+    "StandardScaler": scale_features(
+        X_train, X_test, StandardScaler()
+    ),
+    "MinMaxScaler": scale_features(
+        X_train, X_test, MinMaxScaler()
+    ),
+}
+
+for name, (train, test) in representations.items():
+    model = DecisionTreeClassifier(
+        criterion="gini",
+        max_depth=3,
+        random_state=RANDOM_STATE,
+    )
+
+    model.fit(train, y_train)
+
+    print(
+        name,
+        "Training accuracy:",
+        accuracy_score(y_train, model.predict(train)),
+        "Test accuracy:",
+        accuracy_score(y_test, model.predict(test)),
+    )
+PY
+```
+
+Small differences may occur across numerical
+implementations or software environments.
+
+#### Dataset and Project Integrity
+
+SHA-256 checksum verification confirmed that the
+engineered dataset remained unchanged throughout
+the scaling experiments and dependency update.
+
+The original predictor DataFrames were also
+verified to remain unchanged during scaling.
+
+The existing production pipeline and its
+feature engineering functions were preserved.
+
+No trained model or fitted scaler was added
+to the production pipeline.
+
+#### Experiment Limitations
+
+The experiment uses only two numerical predictors
+and one fixed stratified dataset partition.
+
+The complete dataset had already been explored
+during previous feature engineering and leakage
+audit activities.
+
+Consequently, the reported test accuracy should
+be interpreted as an educational comparison
+rather than pristine independent evidence of
+generalisation performance.
+
+No hyperparameter optimisation or cross-validation
+was performed.
+
+The results do not establish that scaling
+improves decision tree performance generally.
+
+#### Task D Outcome
+
+Both StandardScaler and MinMaxScaler were
+successfully implemented and validated.
+
+The experiment demonstrated their effects on
+the mean, population standard deviation,
+minimum and maximum of numerical features.
+
+Training-only fitting preserved the separation
+between training and test data.
+
+The decision tree comparison demonstrated
+equivalent mathematical split behaviour while
+identifying a practical floating-point precision
+effect at an internal decision boundary.
+
+Dependency reproducibility was improved through
+six verified package additions, and all 78
+existing automated regression tests passed.
+
+These findings provide a foundation for selecting
+appropriate preprocessing techniques during
+future supervised machine learning development.
+
+
+### Task E – Feature Dictionary and Final Documentation
+
+#### Objective
+
+The objective of Task E is to document the
+meaning, origin, data type, transformation
+method and intended purpose of every engineered
+feature.
+
+The feature dictionary provides a reproducible
+reference for future supervised machine learning
+development.
+
+It distinguishes persistent engineered features
+from temporary experimental representations.
+
+#### Engineered Dataset Overview
+
+The engineered Palmer Penguins dataset contains
+342 observations and 15 columns.
+
+| Column classification | Count |
+|---|---:|
+| Original dataset columns | 7 |
+| Inherited derived features | 2 |
+| Session 9 engineered features | 6 |
+| Total columns | 15 |
+
+All eight persistent engineered features are
+documented below.
+
+#### Comprehensive Feature Dictionary
+
+| Feature | Feature type | In-memory dtype | Source columns | Transformation | Unit or representation |
+|---|---|---|---|---|---|
+| mass_kg | Continuous numerical conversion | float64 | body_mass_g | Divide by 1000 and round to two decimal places | kg |
+| mass_per_flipper | Derived numerical ratio | float64 | body_mass_g, flipper_length_mm | Divide body mass by flipper length and round to two decimal places | g/mm |
+| bill_ratio | Derived numerical ratio | float64 | bill_length_mm, bill_depth_mm | Divide bill length by bill depth and round to two decimal places | Dimensionless |
+| is_male | Nullable binary encoding | Int64 | sex | Male = 1, female = 0, missing = NA | Binary |
+| island_Biscoe | Nominal one-hot encoding | int64 | island | Biscoe = 1, otherwise 0 | Binary |
+| island_Dream | Nominal one-hot encoding | int64 | island | Dream = 1, otherwise 0 | Binary |
+| island_Torgersen | Nominal one-hot encoding | int64 | island | Torgersen = 1, otherwise 0 | Binary |
+| mass_band | Ordered categorical binning | category | body_mass_g | Apply four fixed right-inclusive body mass intervals | Ordered category |
+
+The first two features are inherited from the
+existing add_features function.
+
+The remaining six are generated by the Session 9
+engineer_features function.
+
+#### Expected Feature Signal and Modelling Purpose
+
+| Feature | Expected predictive signal or analytical purpose | Initial modelling decision |
+|---|---|---|
+| mass_kg | Interpretable body size in kilograms | Exclude redundant measurement conversion |
+| mass_per_flipper | Body mass relative to flipper length may describe species-specific body proportions | Evaluate experimentally |
+| bill_ratio | Relative bill shape may reflect species-specific feeding adaptations | Evaluate experimentally |
+| is_male | Sexual dimorphism may explain physical size variation within species | Initially exclude pending availability verification |
+| island_Biscoe | Observation location may reflect geographical species distribution | Evaluate geographical shortcut risk |
+| island_Dream | Observation location may reflect geographical species distribution | Evaluate geographical shortcut risk |
+| island_Torgersen | Observation location may reflect geographical species distribution | Evaluate geographical shortcut risk |
+| mass_band | Broad body size categories may capture non-linear measurement patterns | Evaluate experimentally |
+
+The expected predictive signals are engineering
+hypotheses.
+
+They do not establish that adding these features
+improves predictive accuracy.
+
+Feature usefulness must be evaluated using
+appropriate training and validation procedures.
+
+#### Verified Feature Inventory
+
+The following statistics were generated directly
+from the in-memory engineered DataFrame and its
+exported CSV representation.
+
+| Feature | In-memory dtype | CSV-inferred dtype | Non-missing | Missing | Unique non-missing values | Completeness |
+|---|---|---|---:|---:|---:|---:|
+| mass_kg | float64 | float64 | 342 | 0 | 94 | 100.0000% |
+| mass_per_flipper | float64 | float64 | 342 | 0 | 266 | 100.0000% |
+| bill_ratio | float64 | float64 | 342 | 0 | 141 | 100.0000% |
+| is_male | Int64 | float64 | 333 | 9 | 2 | 97.3684% |
+| island_Biscoe | int64 | int64 | 342 | 0 | 2 | 100.0000% |
+| island_Dream | int64 | int64 | 342 | 0 | 2 | 100.0000% |
+| island_Torgersen | int64 | int64 | 342 | 0 | 2 | 100.0000% |
+| mass_band | category | str | 342 | 0 | 4 | 100.0000% |
+
+Seven of the eight engineered features have
+complete observations.
+
+The nine missing is_male values are intentional
+and represent unknown recorded sex.
+
+#### Numerical Feature Statistics
+
+| Feature | Minimum | Maximum | Mean | Unit |
+|---|---:|---:|---:|---|
+| mass_kg | 2.70 | 6.30 | 4.201784 | kg |
+| mass_per_flipper | 14.06 | 28.51 | 20.776930 | g/mm |
+| bill_ratio | 1.64 | 3.61 | 2.605643 | Dimensionless |
+
+These statistics describe the validated
+engineered dataset.
+
+They are not statistical parameters fitted
+for predictive model preprocessing.
+
+#### Binary Feature Definition
+
+The is_male feature uses a predefined mapping.
+
+| Encoded value | Meaning | Observations |
+|---|---|---:|
+| 1 | Male | 168 |
+| 0 | Female | 165 |
+| NA | Unknown | 9 |
+| Total | | 342 |
+
+Missing values must not be silently converted
+to zero because zero represents female.
+
+If the feature becomes eligible for future
+prediction, any required statistical imputation
+must be fitted exclusively on training data.
+
+#### One-Hot Feature Definitions
+
+| Feature | Value of one means | Active observations |
+|---|---|---:|
+| island_Biscoe | Observation occurred on Biscoe | 167 |
+| island_Dream | Observation occurred on Dream | 124 |
+| island_Torgersen | Observation occurred on Torgersen | 51 |
+| Total | | 342 |
+
+Each feature has a value of zero when the
+observation belongs to another supported island.
+
+The sum of the three indicators equals one
+for every validated observation.
+
+The predefined category schema prevents column
+loss when an island is absent from a subset.
+
+Missing and unsupported island categories are
+rejected rather than silently encoded.
+
+#### Ordered Categorical Feature Definition
+
+The mass_band feature preserves the following
+natural category ordering.
+
+| Ordered category | Lower boundary excluded | Upper boundary included | Observations |
+|---|---:|---:|---:|
+| light | 0 | 3500 | 78 |
+| medium | 3500 | 4500 | 149 |
+| heavy | 4500 | 5500 | 87 |
+| very heavy | 5500 | 10000 | 28 |
+| Total | | | 342 |
+
+All boundaries are expressed in grams.
+
+The categories are ordered as:
+
+    light < medium < heavy < very heavy
+
+A future numerical representation must preserve
+the intended semantics of these categories.
+
+Arbitrary equally spaced numerical codes should
+not be assumed to represent equal physical
+differences between adjacent categories.
+
+#### Missing-Value and Invalid-Input Policies
+
+| Feature group | Missing-value policy | Invalid-input policy |
+|---|---|---|
+| Numerical derived features | Required measurements must be available after cleaning | Reject invalid measurements and zero denominators |
+| Nullable binary encoding | Preserve unknown recorded sex as missing | Reject unsupported non-missing categories |
+| Island one-hot encoding | Missing island values are not accepted | Reject unsupported island categories |
+| Ordered mass bands | Required body mass must be available | Reject masses outside supported intervals |
+
+The feature engineering stage does not learn
+statistical imputation parameters from the
+complete dataset.
+
+#### Feature Leakage and Redundancy Considerations
+
+All eight engineered features are calculated
+without directly using the species target.
+
+The Task C leakage audit establishes the
+following initial modelling decisions.
+
+| Feature group | Main consideration |
+|---|---|
+| mass_kg | Near-perfect redundancy with body_mass_g |
+| mass_per_flipper and bill_ratio | Deterministic physical features under stated measurement assumptions |
+| is_male | Independent availability before classification remains unverified |
+| Island indicators | Potential geographical shortcut learning |
+| mass_band | Fixed deterministic transformation with information loss through binning |
+
+The original data collection chronology has
+not been independently established.
+
+Feature availability must therefore be verified
+before deployment in a real prediction system.
+
+The species target must remain separate from
+the predictor matrix.
+
+#### Temporary Experimental Representations
+
+Tasks B and D introduced additional numerical
+representations for controlled experiments.
+
+These are not additional persistent columns
+in penguins_engineered.csv.
+
+| Experimental representation | Feature type | Purpose |
+|---|---|---|
+| Incorrect numerical island encoding | Arbitrary nominal integer codes | Demonstrate artificial numerical ordering and distances |
+| Alternative numerical island encoding | Alternative arbitrary integer codes | Demonstrate sensitivity to arbitrary category mappings |
+| Experimental island one-hot representation | Binary indicators | Compare equal categorical distances |
+| Standardised body mass | Continuous numerical | Demonstrate zero-centred unit-variance training representation |
+| Standardised flipper length | Continuous numerical | Demonstrate zero-centred unit-variance training representation |
+| Min-max scaled body mass | Continuous numerical | Demonstrate fixed training output range |
+| Min-max scaled flipper length | Continuous numerical | Demonstrate fixed training output range |
+
+The arbitrary numerical island encodings must
+not be incorporated into the production
+predictor matrix.
+
+The scaling representations are produced
+in memory for experimental comparison.
+
+Future model preprocessing should fit any
+required scalers exclusively on training data.
+
+#### CSV Data-Type Preservation
+
+CSV files preserve stored values but do not
+preserve pandas-specific schema metadata.
+
+Two engineered features require explicit
+data-type restoration after CSV loading.
+
+| Feature | CSV-inferred dtype | Required restored dtype |
+|---|---|---|
+| is_male | float64 | Nullable Int64 |
+| mass_band | str | Ordered category |
+
+The initial feature inventory comparison
+identified a mismatch between pandas NA and
+floating-point NaN representations.
+
+The discrepancy affected the nine missing
+is_male observations.
+
+A corrected validation compared missing-value
+positions independently and restored the
+original engineered data types.
+
+The following example demonstrates schema
+restoration after loading the exported CSV.
+
+```python
+import pandas as pd
+
+df = pd.read_csv(
+    "output/penguins_engineered.csv"
+)
+
+df["is_male"] = df["is_male"].astype("Int64")
+
+mass_band_dtype = pd.CategoricalDtype(
+    categories=[
+        "light",
+        "medium",
+        "heavy",
+        "very heavy",
+    ],
+    ordered=True,
+)
+
+df["mass_band"] = df["mass_band"].astype(
+    mass_band_dtype
+)
+```
+
+This example assumes that the CSV has already
+been validated against the expected feature
+schema.
+
+The restoration is performed in memory and
+does not overwrite the stored dataset.
+
+#### Corrected Feature Inventory Validation
+
+The corrected validation experiment passed
+all 12 checks.
+
+| Validation check | Result |
+|---|---|
+| All eight engineered features identified | PASS |
+| Expected dataset dimensions | PASS |
+| Column schemas match | PASS |
+| Nullable binary dtype verified | PASS |
+| Ordered categorical dtype verified | PASS |
+| Nine unknown sex values preserved | PASS |
+| Exactly one island indicator per row | PASS |
+| All missing-value positions match | PASS |
+| Engineered data types restored | PASS |
+| All in-memory and CSV values match | PASS |
+| Seven remaining features complete | PASS |
+| Original exported DataFrame unchanged | PASS |
+
+The missing is_male values occurred at the
+following zero-based row positions:
+
+    [7, 8, 9, 10, 46, 245, 285, 323, 335]
+
+All missing-value positions matched between
+the regenerated in-memory DataFrame and the
+exported CSV.
+
+All 15 columns and 342 rows were compared
+successfully after the relevant schema
+restoration.
+
+Floating-point values were compared using
+relative and absolute tolerances of 1e-10.
+
+The SHA-256 checksum confirmed that the
+stored engineered dataset remained unchanged.
+
+#### Session 9 Implementation Summary
+
+| Assignment task | Main deliverable |
+|---|---|
+| Task A | Deterministic feature engineering and 342-row analytical dataset |
+| Task B | Nominal encoding comparison and artificial distance analysis |
+| Task C | Column-level leakage audit and preprocessing leakage experiments |
+| Task D | Training-only numerical scaling and decision tree precision analysis |
+| Task E | Comprehensive feature dictionary and final documentation |
+
+The Session 9 implementation extends the
+existing reusable pipeline without replacing
+its previously validated interfaces.
+
+The penguins and GitHub profiles retain
+their distinct processing requirements.
+
+#### Automated Regression Test Summary
+
+| Test suite | Tests passed |
+|---|---:|
+| test_pipeline.py | 6 |
+| test_fetch.py | 42 |
+| test_features.py | 30 |
+| Total | 78 |
+
+All 78 automated regression tests passed
+during the latest completed regression run.
+
+The standalone experimental and documentation
+checks are recorded separately from the
+automated regression test suites.
+
+#### Reproducing Session 9
+
+From the repository root, activate the existing
+virtual environment and install the recorded
+dependencies where necessary.
+
+```bash
+source venv/bin/activate
+python -m pip install -r requirements.txt
+cd projects/02-pipeline
+```
+
+Generate the engineered penguins dataset:
+
+```bash
+PIPELINE_PROFILE=penguins python pipeline.py
+```
+
+Run the categorical encoding comparison:
+
+```bash
+python encoding_experiment.py
+```
+
+Run the numerical scaling comparison:
+
+```bash
+python scaling_experiment.py
+```
+
+Execute the automated regression tests:
+
+```bash
+PIPELINE_PROFILE=penguins python test_pipeline.py
+python test_fetch.py
+PIPELINE_PROFILE=penguins python test_features.py
+```
+
+A cached GitHub pipeline run can be reproduced
+when a valid cached API response is available:
+
+```bash
+PIPELINE_PROFILE=github API_REFRESH=false python pipeline.py
+```
+
+If the API cache is unavailable or invalid,
+the GitHub pipeline may require network access.
+
+#### Current Limitations and Future Work
+
+The engineered dataset is an analytical dataset,
+not a final model-ready predictor matrix.
+
+Future supervised learning development should:
+
+- Separate the species target from predictors.
+- Verify feature availability before prediction.
+- Fit statistical preprocessing on training data only.
+- Compare raw and engineered physical features.
+- Evaluate geographical shortcut risks.
+- Investigate the eligibility of recorded sex.
+- Avoid unnecessary redundant measurements.
+- Evaluate whether fixed mass bands add value.
+- Use appropriate validation and genuinely unseen data where available.
+
+The domain-neutral configuration refactor remains
+separate future architectural work.
+
+The decision tree scaling experiment is an
+educational comparison rather than independent
+evidence of generalisation performance.
+
+#### Task E Outcome
+
+The comprehensive feature dictionary documents
+all eight persistent engineered features and
+their expected analytical or predictive purposes.
+
+The documentation records transformation
+definitions, data types, missing-value handling,
+feature provenance and leakage considerations.
+
+The corrected inventory validation confirms
+equivalence between the regenerated in-memory
+dataset and the stored CSV after appropriate
+schema restoration.
+
+The completed Session 9 implementation provides
+a documented and tested foundation for subsequent
+supervised machine learning development.
