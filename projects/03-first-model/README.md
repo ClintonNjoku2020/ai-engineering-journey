@@ -1,0 +1,611 @@
+# First Model — Penguin Body Mass Regression
+
+## Project Overview
+
+This project implements a supervised machine learning
+workflow for predicting penguin body mass using physical
+measurements and selected engineered features from the
+Palmer Penguins dataset.
+
+It was developed as part of Session 10 of my AI Engineering
+Training and Internship Programme, building on the reusable
+data pipeline and feature engineering capabilities implemented
+in Sessions 7–9.
+
+The emphasis is on reproducible model development, leakage
+prevention, baseline evaluation, overfitting diagnosis and
+evidence-based feature selection.
+
+## Project Objectives
+
+- Train and evaluate a linear regression model.
+- Implement a reproducible train-test partition.
+- Compare predictive performance against a naive baseline.
+- Interpret regression coefficients.
+- Demonstrate the consequences of overfitting.
+- Evaluate incremental feature contribution.
+- Validate modelling behaviour through automated tests.
+- Document assumptions, limitations and future improvements.
+
+## Dataset
+
+The project uses the engineered Palmer Penguins dataset
+produced during Session 9.
+
+Dataset provenance:
+
+[Session 9 Feature Engineering Pipeline](../02-pipeline/README.md)
+
+[Engineered Dataset](../02-pipeline/output/penguins_engineered.csv)
+
+| Property | Value |
+|---|---:|
+| Observations | 342 |
+| Columns | 15 |
+| Duplicate observations | 0 |
+| Missing target values | 0 |
+| Minimum body mass | 2,700 g |
+| Maximum body mass | 6,300 g |
+| Mean body mass | 4,201.75 g |
+
+The dataset contains nine missing observations in both the
+original sex column and its derived binary representation,
+is_male.
+
+These variables are excluded from the current modelling
+experiments.
+
+## Problem Definition
+
+The supervised learning problem is regression.
+
+The objective is to estimate penguin body mass in grams
+from physical characteristics available before the actual
+body mass is supplied to the model.
+
+Target variable:
+
+    body_mass_g
+
+The target was selected because it represents a continuous
+numerical quantity that can be predicted using linear
+regression.
+
+The initial predictor variables are:
+
+- flipper_length_mm
+- bill_length_mm
+- bill_depth_mm
+
+## Data Leakage Audit
+
+The prediction target has changed from species classification
+in Session 9 to body mass regression in Session 10.
+
+Consequently, the eligibility of all predictors must be
+reconsidered.
+
+| Feature | Modelling decision |
+|---|---|
+| flipper_length_mm | Include |
+| bill_length_mm | Include |
+| bill_depth_mm | Include |
+| bill_ratio | Include in extended model |
+| body_mass_g | Target only |
+| mass_kg | Exclude: directly derived from target |
+| mass_per_flipper | Exclude: derived from target |
+| mass_band | Exclude: derived from target |
+| species | Exclude: not part of the intended input specification |
+| sex | Exclude: independent availability unverified |
+| is_male | Exclude: inherits sex availability limitations |
+| island | Represent through eligible one-hot indicators |
+| island_Biscoe | Conditionally include |
+| island_Dream | Conditionally include |
+| island_Torgersen | Reference category |
+
+The mass-derived features would expose information about
+the value the model is intended to predict.
+
+Their inclusion would produce misleading performance
+estimates through target leakage.
+
+Island information is included in the extended model under
+the explicit assumption that the observation location is
+known before body mass prediction.
+
+Torgersen is retained as the reference category, avoiding
+redundant one-hot columns when fitting a regression model
+with an intercept.
+
+## Task A — Linear Regression
+
+### Experimental Configuration
+
+| Parameter | Value |
+|---|---|
+| Algorithm | LinearRegression |
+| Test size | 0.2 |
+| Random state | 42 |
+| Training observations | 273 |
+| Testing observations | 69 |
+| Number of predictors | 3 |
+
+All training and test observations are mutually exclusive.
+
+The model is fitted exclusively on training data before
+generating predictions for the test dataset.
+
+### Evaluation Metrics
+
+Mean Absolute Error (MAE) measures the average absolute
+difference between the actual and predicted body mass.
+
+MAE is reported in grams, making prediction errors directly
+interpretable.
+
+R-squared (R²) measures model performance relative to a
+constant predictor using the mean of the evaluated target
+values as its mathematical reference.
+
+Higher R² and lower MAE generally indicate better
+performance on the same evaluation dataset.
+
+### Model Results
+
+| Metric | Result |
+|---|---:|
+| Training R² | 0.7532 |
+| Testing R² | 0.7878 |
+| Testing MAE | 310.55 g |
+
+The model accounts for approximately 78.78% of the
+variation in body mass in the test dataset.
+
+Its predictions differ from the actual body masses by
+an average absolute error of approximately 311 grams.
+
+### Regression Coefficients
+
+| Predictor | Coefficient |
+|---|---:|
+| flipper_length_mm | 48.6737 |
+| bill_length_mm | 4.0088 |
+| bill_depth_mm | 10.9246 |
+| Intercept | -5946.0374 |
+
+The estimated regression equation is:
+
+    Predicted mass =
+        -5946.0374
+        + 48.6737 × flipper_length_mm
+        + 4.0088 × bill_length_mm
+        + 10.9246 × bill_depth_mm
+
+Holding bill length and bill depth constant, an additional
+millimetre of flipper length is associated with an estimated
+increase of approximately 48.67 grams in predicted body mass.
+
+This coefficient represents a conditional statistical
+association and should not be interpreted as a causal effect.
+
+The intercept does not have a meaningful biological
+interpretation because zero-valued physical measurements
+fall outside the realistic measurement range.
+
+## Task B — Baseline Evaluation
+
+The baseline predicts the average body mass calculated
+exclusively from the training dataset.
+
+Training mean:
+
+    4218.41 grams
+
+Both the baseline and linear regression model are evaluated
+using the same 69 test observations.
+
+| Model | Test MAE (g) | Test R² |
+|---|---:|---:|
+| Training mean baseline | 693.15 | -0.0102 |
+| Three-feature linear regression | 310.55 | 0.7878 |
+
+### Performance Improvement
+
+| Metric | Improvement |
+|---|---:|
+| Absolute MAE reduction | 382.60 g |
+| Relative MAE reduction | 55.20% |
+| R² improvement | 0.7980 |
+
+The linear regression model outperformed the baseline on
+both evaluation metrics.
+
+This demonstrates that the selected physical measurements
+contain useful predictive information about penguin body
+mass on the evaluated dataset.
+
+## Task C — Overfitting Experiment
+
+A controlled polynomial regression experiment was conducted
+using ten observations taken from the original training
+partition.
+
+The two models use:
+
+- Flipper length as the sole predictor.
+- Identical training observations.
+- Identical held-out test observations.
+- Polynomial degrees 1 and 9.
+- MinMaxScaler fitted exclusively on the small training sample.
+
+Scaling, polynomial expansion and linear regression are
+combined within a scikit-learn pipeline.
+
+### Experimental Results
+
+| Degree | Train R² | Test R² | R² Gap | Test MAE (g) |
+|---:|---:|---:|---:|---:|
+| 1 | 0.9649 | 0.7795 | 0.1854 | 311.68 |
+| 9 | 0.9986 | -7.0436 | 8.0422 | 1022.80 |
+
+The ten training observations contain nine unique flipper
+length measurements.
+
+The small training sample covers flipper lengths between
+185 and 230 millimetres, while the test dataset covers
+178 to 230 millimetres.
+
+### Interpretation
+
+The ninth-degree polynomial achieved an almost perfect
+training fit, but its predictive performance deteriorated
+substantially on unseen observations.
+
+With only ten training examples, the model had sufficient
+flexibility to capture sample-specific fluctuations rather
+than a dependable relationship between flipper length and
+body mass.
+
+Its testing errors were also potentially affected by
+extrapolation beyond the lower boundary of the small
+training sample.
+
+The degree 1 model generalised considerably better.
+
+This experiment demonstrates that excellent training
+performance does not establish reliable generalisation.
+
+Model complexity must be appropriate for the available
+training information.
+
+## Task D — Feature Contribution
+
+Three feature configurations were evaluated using
+identical training and testing partitions.
+
+### Model Configurations
+
+#### Model 1 — One Feature
+
+- flipper_length_mm
+
+#### Model 2 — Three Features
+
+- flipper_length_mm
+- bill_length_mm
+- bill_depth_mm
+
+#### Model 3 — All Eligible Features
+
+- flipper_length_mm
+- bill_length_mm
+- bill_depth_mm
+- bill_ratio
+- island_Biscoe
+- island_Dream
+
+All independently admissible numerical feature information
+under the stated modelling assumptions is represented.
+
+Target-derived features and predictors with unverified
+availability remain excluded.
+
+### Feature Comparison Results
+
+| Model | Features | Train R² | Test R² | Test MAE (g) |
+|---|---:|---:|---:|---:|
+| One feature | 1 | 0.7520 | 0.7820 | 315.86 |
+| Three features | 3 | 0.7532 | 0.7878 | 310.55 |
+| All eligible features | 6 | 0.7843 | 0.8345 | 274.29 |
+
+### Incremental Contribution
+
+| Transition | Test R² Gain | MAE Reduction (g) |
+|---|---:|---:|
+| One to three features | 0.0057 | 5.31 |
+| Three to six features | 0.0467 | 36.26 |
+| One to six features | 0.0525 | 41.57 |
+
+Small differences between displayed R² values and their
+reported changes arise from rounding.
+
+### Did More Features Help?
+
+Yes. Both additional feature groups improved predictive
+performance on the evaluated test dataset.
+
+The largest incremental improvement occurred when bill
+ratio and island indicators were added to the three-feature
+model.
+
+The six-feature configuration achieved the lowest observed
+test MAE of 274.29 grams and the highest observed test
+R² of 0.8345.
+
+### Where Did the Gain Stop?
+
+No performance plateau was established within the three
+evaluated feature configurations.
+
+The experiment does not isolate the individual contribution
+of bill ratio or each island indicator because these
+features were introduced together.
+
+Further controlled feature ablation would be required to
+estimate their separate contributions.
+
+### Relationship to Session 9 Feature Engineering
+
+Session 9 identified potential redundancy in mass_kg and
+information loss through the discretisation of continuous
+body mass into mass_band.
+
+The predictive usefulness of mass_band was identified as
+an engineering hypothesis requiring experimental evaluation.
+
+However, the current regression problem predicts body mass,
+whereas the original Session 9 problem considered species
+classification.
+
+Mass_band is therefore ineligible for the current regression
+experiment because it is derived directly from the target.
+
+The Session 10 results cannot independently confirm a
+least-useful-feature ranking from the earlier classification
+problem.
+
+The strong standalone performance of flipper length is
+consistent with its importance in previous experiments,
+although the targets and models differ.
+
+## Overall Model Performance
+
+| Model | Test MAE (g) | Test R² |
+|---|---:|---:|
+| Training mean baseline | 693.15 | -0.0102 |
+| One-feature regression | 315.86 | 0.7820 |
+| Three-feature regression | 310.55 | 0.7878 |
+| Six-feature regression | 274.29 | 0.8345 |
+
+The six-feature configuration achieved the strongest observed
+performance, reducing test MAE by approximately 60.43%
+relative to the training-mean baseline.
+
+These results represent controlled comparisons on one
+reproducible test partition.
+
+They do not establish independently validated performance
+for a model subsequently selected using those comparisons.
+
+## Model Limitations
+
+### Limited Dataset Size and Representativeness
+
+The dataset contains only 342 complete observations for
+the selected predictors and target.
+
+A single test partition cannot establish reliable
+generalisation across different populations, environments
+or measurement conditions.
+
+### Model Assumptions
+
+Linear regression models the target through a linear
+combination of the selected predictors.
+
+It may fail to capture more complex biological relationships,
+interactions or non-linear variation.
+
+### Geographical Shortcut Learning
+
+The extended model uses observation island information.
+
+Although this information may legitimately be available at
+prediction time, it may also capture geographical or species
+distribution patterns that do not generalise to new locations.
+
+The model should not be assumed to perform equally well on
+penguins from unseen geographical settings.
+
+### Feature Redundancy
+
+Bill ratio is derived from bill length and bill depth.
+
+Although it may provide an additional useful representation,
+these related predictors may introduce correlation and
+complicate coefficient interpretation.
+
+### Unverified Feature Availability
+
+Recorded sex information has not been independently verified
+as available under the intended prediction conditions.
+
+It has therefore been excluded rather than imputed or
+introduced without sufficient justification.
+
+### Extrapolation Risk
+
+Predictions outside the observed measurement ranges may be
+unreliable.
+
+The polynomial overfitting experiment demonstrates how
+flexible models can produce severe errors when applied
+outside their limited training range.
+
+### Model Selection and Evaluation
+
+The assignment compares several specified model
+configurations using the same test dataset.
+
+Consequently, the best observed configuration requires
+further independent evaluation before being selected for
+production use.
+
+Cross-validation within training data and a fresh,
+untouched evaluation dataset would provide stronger
+evidence of generalisation.
+
+### No Production Deployment
+
+The project demonstrates a reproducible modelling workflow.
+
+It does not yet provide a deployed prediction API, a
+persisted model artefact, prediction uncertainty estimates
+or production monitoring.
+
+## Automated Testing
+
+The project includes 18 automated tests covering:
+
+- Dataset integrity.
+- Training and test partition sizes.
+- Partition separation and alignment.
+- Split reproducibility.
+- Target leakage rejection.
+- Missing predictor and column validation.
+- Non-finite predictor validation.
+- Training mean baseline construction.
+- Regression prediction integrity.
+- Reference regression metrics.
+- Feature group validation.
+- Island encoding validation.
+- Feature comparison reproducibility.
+- Polynomial overfitting behaviour.
+
+Initial validation results:
+
+    Ran 18 tests
+    OK
+
+All 18 tests passed in the verified development environment.
+
+The reference metric tests are intended to detect regressions
+in the fixed dataset, preprocessing and modelling workflow.
+
+They do not represent universal guarantees of model
+performance on future datasets.
+
+## Project Structure
+
+    03-first-model/
+    ├── train_model.py
+    ├── baseline_evaluation.py
+    ├── overfitting_experiment.py
+    ├── feature_comparison.py
+    ├── test_model.py
+    ├── requirements.txt
+    └── README.md
+
+The engineered dataset is reused directly from the preceding
+pipeline project, avoiding duplication of source data.
+
+## Development Environment
+
+| Component | Version |
+|---|---|
+| Python | 3.14.4 |
+| NumPy | 2.5.3 |
+| Pandas | 3.0.6 |
+| Scikit-learn | 1.9.1 |
+
+Development environment: WSL Ubuntu, VS Code and a Python
+virtual environment.
+
+Direct project dependencies are pinned in requirements.txt.
+
+## Reproducing the Experiments
+
+Run the following commands from the repository root.
+
+### Activate the Virtual Environment
+
+```bash
+source venv/bin/activate
+```
+
+### Install Project Dependencies
+
+```bash
+python -m pip install -r projects/03-first-model/requirements.txt
+```
+
+### Execute the Experiments
+
+```bash
+python projects/03-first-model/train_model.py
+
+python projects/03-first-model/baseline_evaluation.py
+
+python projects/03-first-model/overfitting_experiment.py
+
+python projects/03-first-model/feature_comparison.py
+```
+
+### Run the Automated Tests
+
+```bash
+python -m unittest discover \
+-s projects/03-first-model \
+-p "test_model.py" \
+-v
+```
+
+### Verify Dependency Integrity
+
+```bash
+python -m pip check
+```
+
+## Future Improvements
+
+- Perform cross-validation on the training dataset.
+- Investigate residual distributions.
+- Assess individual feature contributions through ablation.
+- Compare linear and regularised regression models.
+- Evaluate performance without geographical predictors.
+- Investigate generalisation to different geographical groups.
+- Obtain independent evidence of predictor availability.
+- Evaluate the final selected model on fresh, unseen data.
+
+## Key Learning Outcomes
+
+This project demonstrates that training a machine learning
+model is only one part of developing a reliable predictive
+system.
+
+Baseline comparison, leakage prevention, reproducibility,
+model complexity control, feature evaluation and honest
+documentation are equally important.
+
+The experiments provide evidence that additional eligible
+features can improve predictive performance, while excessive
+model complexity can substantially reduce generalisation.
+
+## Author
+
+**Clinton Njoku**
+
+AI Engineering Training and Internship Programme
+
+- Portfolio: https://www.clintonnjoku.com
+- GitHub: https://github.com/ClintonNjoku2020
