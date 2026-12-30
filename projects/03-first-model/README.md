@@ -609,3 +609,102 @@ AI Engineering Training and Internship Programme
 
 - Portfolio: https://www.clintonnjoku.com
 - GitHub: https://github.com/ClintonNjoku2020
+
+---
+
+## Session 11 — Model Evaluation and Generalisation
+
+Session 11 extends the Session 10 supervised learning project by
+investigating model generalisation, evaluation stability, residual
+behaviour, feature contribution and regularisation.
+
+### Task A — Train-Test Split Instability
+
+#### Objective
+
+Investigate the sensitivity of the original Session 10 linear
+regression model to different random train-test partitions.
+
+#### Methodology
+
+- Dataset: Session 9 engineered Palmer Penguins dataset (342 rows).
+- Target: `body_mass_g`.
+- Predictors: `flipper_length_mm`, `bill_length_mm` and `bill_depth_mm`.
+- Algorithm: Linear Regression.
+- Test proportion: 20%.
+- Training observations: 273 per experiment.
+- Testing observations: 69 per experiment.
+- Random states: 0, 1, 42, 7 and 2024.
+- Existing Session 10 data validation and leakage safeguards were reused.
+- A fresh model was fitted exclusively on training data for each split.
+- Only the random state changed between experiments.
+
+#### Experimental Results
+
+| Random State | Train R² | Test R² | Test MAE (g) |
+|---:|---:|---:|---:|
+| 0 | 0.7694 | 0.7211 | 309.73 |
+| 1 | 0.7575 | 0.7627 | 350.50 |
+| 42 | 0.7532 | 0.7878 | 310.55 |
+| 7 | 0.7548 | 0.7772 | 345.40 |
+| 2024 | 0.7617 | 0.7581 | 301.43 |
+
+#### Summary Statistics
+
+| Statistic | Test R² |
+|---|---:|
+| Minimum | 0.7211 |
+| Maximum | 0.7878 |
+| Spread | 0.0667 |
+| Mean | 0.7614 |
+| Median | 0.7627 |
+| Population standard deviation | 0.0227 |
+
+#### Interpretation
+
+The original Session 10 random state of 42 reproduced a test R²
+of 0.7878 and a test MAE of 310.55 grams.
+
+Random state 42 produced the highest test R² among the five
+experiments, exceeding the mean by 0.0264 and the median by
+0.0251. Therefore, the original Session 10 result was relatively
+favourable rather than typical in terms of R².
+
+However, random state 2024 achieved the lowest MAE of
+301.43 grams, demonstrating that different evaluation metrics
+can produce different rankings.
+
+The observed R² spread of 0.0667 demonstrates that a single
+train-test split can produce an unstable estimate of model
+performance, even when the dataset, predictors, algorithm and
+test proportion remain unchanged.
+
+#### Evaluation Limitations
+
+The experiment uses five retrospective partitions of the same
+historical dataset. The results are descriptive and do not
+establish performance across all possible random states or on
+an independent external dataset.
+
+These results must not be used to select a favourable final
+test partition. Subsequent feature selection and regularisation
+decisions will use cross-validation within the training data.
+
+#### Reproducibility
+
+From the repository root, with the Python virtual environment
+activated:
+
+```bash
+python projects/03-first-model/split_instability.py
+```
+
+The experiment exports its results to:
+
+`output/split_instability.csv`
+
+#### Engineering Outcome
+
+Task A establishes empirical evidence of split instability and
+justifies the transition from single-split evaluation to five-fold
+cross-validation in Task B.
