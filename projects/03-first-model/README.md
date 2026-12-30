@@ -861,3 +861,178 @@ architecture for subsequent model development.
 
 The final held-out evaluation remains pending until the model
 configuration has been finalised.
+
+### Task C — Residual Diagnostics
+
+#### Objective
+
+Investigate individual prediction errors, residual distributions
+and group-level predictive performance beyond aggregate
+regression metrics.
+
+#### Evaluation Methodology
+
+Residual diagnostics were initially developed using out-of-fold
+predictions from the frozen 266-observation training partition.
+
+The original five-fold cross-validation configuration and
+Session 11 base predictor set were retained.
+
+Each observation received exactly one prediction from a model
+that was not trained on that observation.
+
+Residuals were calculated as actual body mass minus predicted
+body mass.
+
+Positive residuals indicate underprediction, while negative
+residuals indicate overprediction.
+
+The reserved 67-observation test partition was not used
+during this stage.
+
+#### Residual Summary
+
+| Metric | Result |
+|---|---:|
+| Observations | 266 |
+| Mean residual (g) | -1.80 |
+| Residual population standard deviation (g) | 299.66 |
+| Minimum residual (g) | -924.28 |
+| Maximum residual (g) | 937.28 |
+| Out-of-fold MAE (g) | 237.49 |
+| Out-of-fold RMSE (g) | 299.67 |
+
+The mean residual is close to zero, suggesting limited overall
+directional prediction bias.
+
+However, the residual standard deviation of 299.66 grams
+indicates considerable variation in individual prediction errors.
+
+The pooled out-of-fold MAE differs slightly from the unweighted
+mean fold MAE reported in Task B because the validation folds
+have unequal observation counts.
+
+#### Residual Diagnostic Charts
+
+##### Residuals vs Predicted Body Mass
+
+![Residuals vs predicted body mass](output/oof_residuals_vs_predicted.png)
+
+Residuals are distributed on both sides of the zero-reference
+line, with no obvious overall curved pattern.
+
+The wider residual spread observed within some predicted mass
+ranges suggests possible heteroscedasticity, although visual
+inspection alone does not establish unequal error variance.
+
+##### Residual Histogram
+
+![Residual histogram](output/oof_residual_histogram.png)
+
+The distribution is broadly centred around zero and approximately
+bell-shaped.
+
+Both positive and negative tails are present, demonstrating that
+some individual observations experience substantial errors.
+
+##### Actual vs Predicted Body Mass
+
+![Actual vs predicted body mass](output/oof_actual_vs_predicted.png)
+
+Most observations lie near the perfect-prediction diagonal,
+indicating strong overall predictive agreement.
+
+Several observations deviate substantially from the diagonal,
+particularly those associated with the largest absolute errors.
+
+#### Three Worst Predictions
+
+| Source Row | Validation Fold | Species | Sex | Actual (g) | Predicted (g) | Residual (g) |
+|---:|---:|---|---|---:|---:|---:|
+| 236 | 5 | Gentoo | Male | 6300 | 5362.72 | 937.28 |
+| 167 | 2 | Chinstrap | Male | 3300 | 4224.28 | -924.28 |
+| 38 | 4 | Adelie | Male | 4650 | 3832.12 | 817.88 |
+
+All three observations are male penguins, although they belong
+to different species and validation folds.
+
+Two observations were underpredicted and one was overpredicted.
+
+This finding warrants further investigation but is insufficient
+on its own to establish a systematic causal relationship.
+
+#### Group-Level Residual Analysis
+
+##### Species
+
+| Species | Observations | Mean Residual (g) | MAE (g) |
+|---|---:|---:|---:|
+| Adelie | 123 | 2.40 | 240.36 |
+| Chinstrap | 53 | -5.15 | 267.27 |
+| Gentoo | 90 | -5.57 | 216.04 |
+
+Gentoo observations achieved the lowest MAE, while Chinstrap
+observations experienced the highest MAE.
+
+The mean signed residuals are relatively small across all
+three species.
+
+##### Sex
+
+| Sex | Observations | Mean Residual (g) | MAE (g) |
+|---|---:|---:|---:|
+| Female | 136 | -1.20 | 209.13 |
+| Male | 130 | -2.43 | 267.17 |
+
+Male observations experienced an MAE approximately 58.04 grams,
+or 27.8%, higher than female observations.
+
+Despite this difference, the mean signed residuals for both
+groups remain close to zero.
+
+This demonstrates that limited average directional bias does
+not necessarily imply equal predictive accuracy across groups.
+
+#### Overall Interpretation
+
+The model captures the broad relationship between physical
+measurements, categorical predictors and body mass.
+
+However, large individual prediction errors, potential unequal
+residual variance and differences in group-level MAE remain
+important limitations.
+
+These findings are descriptive and should not be interpreted
+as statistically established causal or fairness conclusions.
+
+#### Generated Artifacts
+
+- `output/oof_predictions.csv`
+- `output/oof_residual_summary.csv`
+- `output/oof_worst_predictions.csv`
+- `output/oof_group_residuals.csv`
+- `output/oof_residuals_vs_predicted.png`
+- `output/oof_residual_histogram.png`
+- `output/oof_actual_vs_predicted.png`
+
+#### Reproducibility
+
+From the repository root, with the Python virtual environment
+activated:
+
+```bash
+python projects/03-first-model/residual_diagnostics.py
+```
+
+The diagnostic functions are reusable and will be applied to
+the final model's held-out predictions after feature ablation
+and regularisation experiments have been completed.
+
+#### Engineering Outcome
+
+Task C establishes a reproducible residual diagnostic workflow
+that supports prediction-level traceability, outlier analysis,
+group-level evaluation and visual assessment of model limitations.
+
+Final held-out residual diagnostics remain pending until the
+model configuration has been finalised.
