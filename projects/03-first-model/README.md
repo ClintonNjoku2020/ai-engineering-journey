@@ -708,3 +708,156 @@ The experiment exports its results to:
 Task A establishes empirical evidence of split instability and
 justifies the transition from single-split evaluation to five-fold
 cross-validation in Task B.
+
+### Task B — Five-Fold Cross-Validation
+
+#### Objective
+
+Establish a more robust estimate of model predictive performance
+using five-fold cross-validation while maintaining strict separation
+between model development and final held-out evaluation.
+
+#### Dataset Preparation
+
+The original engineered dataset contains 342 observations.
+
+Nine observations with missing sex values were excluded using
+complete-case analysis, leaving a consistent cohort of 333
+observations for Tasks B–E.
+
+| Partition | Observations |
+|---|---:|
+| Original dataset | 342 |
+| Excluded observations | 9 |
+| Eligible observations | 333 |
+| Training pool | 266 |
+| Reserved test set | 67 |
+
+Complete-case analysis ensures consistent observations across
+feature ablation experiments. However, it may introduce selection
+bias if the missing values are not random.
+
+The held-out partition was established using random state 11,
+which was not evaluated in the retrospective Task A experiments.
+
+#### Dataset Provenance and Partition Integrity
+
+The evaluation partition manifest records the source dataset,
+source checksum, eligible row count, excluded row count, partition
+configuration and SHA-256 checksums of both generated partitions.
+
+Artifact:
+
+`output/evaluation_partition_manifest.json`
+
+The generated partitions are stored locally in `.evaluation_data/`
+and excluded from Git because they can be regenerated deterministically.
+
+Repeated preparation verifies existing artifacts rather than
+overwriting a frozen evaluation partition.
+
+Stable source row identifiers are retained for traceability and
+verification of training-test separation.
+
+#### Evaluation Configuration
+
+- Algorithm: Linear Regression.
+- Cross-validation method: five-fold KFold.
+- Cross-validation random state: 42.
+- Shuffle: enabled.
+- Numerical predictors: flipper length, bill length and bill depth.
+- Categorical predictors: species and sex.
+- Raw predictor count: 5.
+- Encoded predictor count: 8.
+- Target: `body_mass_g`.
+- Evaluation metrics: R² and Mean Absolute Error.
+
+Categorical preprocessing uses ColumnTransformer, OneHotEncoder
+and Pipeline. The encoder and model are fitted independently
+within each training fold to prevent preprocessing leakage.
+
+Full one-hot encoding is retained for consistency with the
+assignment. Individual categorical coefficients are not uniquely
+identified when all dummy columns and an intercept are included.
+
+#### Cross-Validation Results
+
+| Fold | Training Rows | Validation Rows | Encoded Features | R² | MAE (g) |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 212 | 54 | 8 | 0.9150 | 183.07 |
+| 2 | 213 | 53 | 8 | 0.8325 | 249.05 |
+| 3 | 213 | 53 | 8 | 0.8684 | 241.31 |
+| 4 | 213 | 53 | 8 | 0.7690 | 268.06 |
+| 5 | 213 | 53 | 8 | 0.8469 | 247.00 |
+
+#### Summary Statistics
+
+| Metric | Mean | Population Standard Deviation |
+|---|---:|---:|
+| Validation R² | 0.8464 | 0.0477 |
+| Validation MAE (g) | 237.70 | 28.76 |
+
+The mean scores are unweighted averages of the five validation
+folds rather than metrics calculated from pooled predictions.
+
+#### Interpretation
+
+The model achieved a mean cross-validated R² of 0.8464 and
+a mean MAE of 237.70 grams.
+
+Validation R² ranged from 0.7690 to 0.9150, producing a
+spread of approximately 0.1460.
+
+Fold 1 achieved the strongest performance, whereas Fold 4
+produced the lowest R² and highest MAE.
+
+The observed variation demonstrates that model performance
+remains sensitive to the composition of the validation folds.
+The standard deviations describe variation across these folds
+and should not be interpreted as formal confidence intervals.
+
+The results are encouraging compared with the original Session 10
+single-split R² of 0.7878 and MAE of 310.55 grams. However, these
+are not directly controlled comparisons because the feature set,
+eligible observations and evaluation methodology have changed.
+
+Task D will investigate feature contributions using identical
+training data and cross-validation folds.
+
+#### Reproducibility
+
+From the repository root, with the Python virtual environment
+activated:
+
+```bash
+python projects/03-first-model/prepare_evaluation_data.py
+python projects/03-first-model/cross_validation.py
+```
+
+Cross-validation results are exported to:
+
+`output/cross_validation_scores.csv`
+
+#### Held-Out Test Discipline
+
+All cross-validation experiments used only the frozen 266-row
+training partition.
+
+The reserved 67-row test partition has not been accessed for
+model evaluation during Task B.
+
+Final held-out evaluation will be performed only after feature
+selection and regularisation experiments have been completed.
+
+Because the historical dataset has been explored in earlier
+sessions, this holdout does not constitute a completely new
+independent external dataset.
+
+#### Engineering Outcome
+
+Task B establishes a reproducible cross-validation workflow,
+fold-safe preprocessing and a frozen holdout evaluation
+architecture for subsequent model development.
+
+The final held-out evaluation remains pending until the model
+configuration has been finalised.

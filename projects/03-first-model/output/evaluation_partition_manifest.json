@@ -1,0 +1,25 @@
+{
+  "eligible_rows": 333,
+  "excluded_rows": 9,
+  "holdout_random_state": 11,
+  "missing_value_policy": "complete_case",
+  "required_columns": [
+    "flipper_length_mm",
+    "bill_length_mm",
+    "bill_depth_mm",
+    "species",
+    "sex",
+    "island",
+    "body_mass_g"
+  ],
+  "row_identifier": "source_row_id",
+  "row_identifier_definition": "Zero-based row position in the source CSV",
+  "source_dataset": "projects/02-pipeline/output/penguins_engineered.csv",
+  "source_rows": 342,
+  "source_sha256": "760d8512175d01d1fec7ee04ed02358a54173bba9d00ade3a84dc7baf4482dbe",
+  "test_rows": 67,
+  "test_sha256": "39b21943de9fad5f624161ee1fa72565420b80168da267af8e66e714c0c02c41",
+  "test_size": 0.2,
+  "training_rows": 266,
+  "training_sha256": "d130a1b1b55845f9a049062cd51d1e5a3aba7d1a757cb94bb74ac27d35adfecf"
+}
