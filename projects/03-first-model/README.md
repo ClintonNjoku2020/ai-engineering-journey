@@ -1036,3 +1036,221 @@ group-level evaluation and visual assessment of model limitations.
 
 Final held-out residual diagnostics remain pending until the
 model configuration has been finalised.
+
+### Task D — Feature Ablation and Redundancy Analysis
+
+#### Objective
+
+Investigate the incremental predictive contribution of feature
+groups using identical training observations, cross-validation
+folds and regression algorithms.
+
+#### Evaluation Configuration
+
+- Algorithm: Linear Regression.
+- Training observations: 266.
+- Cross-validation: five-fold KFold.
+- CV random state: 42.
+- Target: `body_mass_g`.
+- Preprocessing: fold-safe one-hot categorical encoding.
+- Reserved test observations: 67, excluded from experimentation.
+
+Five cumulative feature configurations were evaluated.
+
+#### Feature Ablation Results
+
+| Model | Features Added | Encoded Columns | Mean R² | R² SD | Mean MAE (g) | MAE SD (g) |
+|---|---|---:|---:|---:|---:|---:|
+| M1 | Flipper length | 1 | 0.7422 | 0.0823 | 308.54 | 20.21 |
+| M2 | Bill measurements | 3 | 0.7352 | 0.0748 | 311.39 | 15.35 |
+| M3 | Species | 6 | 0.8161 | 0.0612 | 258.38 | 35.04 |
+| M4 | Sex | 8 | 0.8464 | 0.0477 | 237.70 | 28.76 |
+| M5 | Island | 11 | 0.8445 | 0.0506 | 238.03 | 30.49 |
+
+Each model retains the predictors from the preceding model.
+
+Model M4 reproduced the full fold-level results from Task B,
+confirming consistency between the evaluation implementations.
+
+#### Incremental Feature Contribution
+
+| Added Feature Group | Change in R² | Change in MAE (g) |
+|---|---:|---:|
+| Bill measurements | -0.0070 | +2.84 |
+| Species | +0.0809 | -53.01 |
+| Sex | +0.0303 | -20.68 |
+| Island | -0.0019 | +0.33 |
+
+Species provided the strongest incremental predictive
+contribution, improving mean R² by 0.0809 and reducing
+mean MAE by 53.01 grams.
+
+Sex provided an additional improvement, reducing mean MAE
+by 20.68 grams.
+
+Adding bill measurements to flipper length alone reduced
+mean validation performance slightly.
+
+Adding island after species and sex also produced marginally
+worse mean validation performance.
+
+These effects are conditional on the feature groups already
+included in each model.
+
+#### Island-Species Redundancy
+
+The following cross-tabulation was calculated exclusively
+from the frozen training partition.
+
+| Island | Adelie | Chinstrap | Gentoo |
+|---|---:|---:|---:|
+| Biscoe | 33 | 0 | 90 |
+| Dream | 47 | 53 | 0 |
+| Torgersen | 43 | 0 | 0 |
+| Total | 123 | 53 | 90 |
+
+All Gentoo observations originated from Biscoe, while all
+Chinstrap observations originated from Dream.
+
+Torgersen contained only Adelie observations. However,
+Adelie observations were distributed across all three islands.
+
+This demonstrates a strong association between species and
+island, although island is not completely redundant.
+
+Adding island increased the encoded feature count from
+eight to eleven without improving mean validation performance.
+
+The improvement was not established, and the small observed
+deterioration should not be interpreted as statistically
+significant.
+
+#### Supplementary Bill Measurement Investigation
+
+A supplementary controlled experiment investigated whether
+bill measurements remained useful after including species
+and sex.
+
+| Metric | M4 With Bill | Reduced M4 Without Bill |
+|---|---:|---:|
+| Raw predictors | 5 | 3 |
+| Encoded columns | 8 | 6 |
+| Mean R² | 0.8464 | 0.8408 |
+| R² standard deviation | 0.0477 | 0.0519 |
+| Mean MAE (g) | 237.70 | 244.07 |
+| MAE standard deviation (g) | 28.76 | 22.42 |
+
+Removing bill measurements reduced mean R² by 0.0056 and
+increased mean MAE by approximately 6.38 grams, calculated
+from the unrounded fold-level results.
+
+The reduced model performed better in three validation
+folds, but retaining bill measurements generated larger
+improvements in Folds 1 and 4.
+
+Consequently, the full model achieved better mean
+validation performance.
+
+#### Numerical Feature Redundancy
+
+Training-only Pearson correlation analysis produced the
+following results.
+
+| Feature Pair | Correlation |
+|---|---:|
+| Flipper length and body mass | 0.8709 |
+| Bill length and body mass | 0.5892 |
+| Bill depth and body mass | -0.4586 |
+| Flipper length and bill length | 0.6490 |
+| Flipper length and bill depth | -0.5744 |
+| Bill length and bill depth | -0.2291 |
+
+Flipper length exhibited the strongest correlation with
+body mass among the physical measurements.
+
+The relationships between flipper length and bill
+measurements indicate overlapping statistical information.
+
+However, correlation does not establish predictive
+redundancy, and the supplementary experiment supports
+retaining bill measurements in Model M4.
+
+#### Comparison with Session 9 Hypotheses
+
+Session 9 documented potential geographical shortcut
+learning arising from island information and hypothesised
+that sexual dimorphism could explain physical size variation
+within species.
+
+The observed results support these earlier engineering
+considerations.
+
+Island contributed little additional predictive information
+once species was included, while sex improved mean validation
+performance.
+
+Session 9 did not explicitly identify one eligible predictor
+as the least useful feature.
+
+Furthermore, its leakage audit considered species
+classification rather than the current body mass regression
+problem.
+
+Consequently, target-derived features such as `mass_kg`,
+`mass_per_flipper` and `mass_band` were excluded rather than
+evaluated as legitimate body mass predictors.
+
+#### Feature Selection Decision
+
+Model M4 was selected as the preferred feature configuration
+for the regularisation experiments.
+
+Selected predictors:
+
+- `flipper_length_mm`
+- `bill_length_mm`
+- `bill_depth_mm`
+- `species`
+- `sex`
+
+Island was excluded because it increased feature complexity
+without improving mean cross-validation performance.
+
+Bill measurements were retained because their removal from
+M4 reduced mean R² and increased mean MAE.
+
+This selection is based exclusively on observed training-pool
+cross-validation results.
+
+The differences between some model configurations are small
+and do not establish statistically significant superiority.
+
+#### Generated Artifacts
+
+- `output/feature_ablation.csv`
+- `output/feature_ablation_fold_scores.csv`
+- `output/island_species_crosstab.csv`
+- `output/bill_measurement_comparison.csv`
+- `output/bill_measurement_correlations.csv`
+
+#### Reproducibility
+
+From the repository root, with the Python virtual
+environment activated:
+
+```bash
+python projects/03-first-model/feature_ablation.py
+python projects/03-first-model/bill_measurement_diagnostics.py
+```
+
+The reserved test partition was not accessed during
+feature ablation or supplementary feature investigations.
+
+#### Engineering Outcome
+
+Task D demonstrates evidence-based feature selection,
+conditional feature contribution analysis and investigation
+of potentially redundant predictors.
+
+The selected feature configuration will be used for
+Ridge regularisation experiments in Task E.
