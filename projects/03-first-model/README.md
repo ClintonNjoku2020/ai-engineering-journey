@@ -1469,3 +1469,107 @@ the regularisation experiments.
 Final held-out evaluation remains pending until
 the selected model configuration has been formally
 frozen.
+
+### Final Model Configuration Freeze
+
+#### Objective
+
+Record and verify the selected model configuration
+before accessing the reserved test partition.
+
+This ensures that final held-out performance cannot
+influence the feature selection or regularisation
+decisions made during model development.
+
+#### Frozen Model Configuration
+
+| Parameter | Selected Value |
+|---|---|
+| Model identifier | R2 |
+| Algorithm | Ridge Regression |
+| Alpha | 1.0 |
+| Target | body_mass_g |
+| Raw predictors | 5 |
+| Encoded predictor columns | 8 |
+| Categorical encoding | OneHotEncoder |
+| Feature scaling | StandardScaler |
+| Training observations | 266 |
+| Reserved test observations | 67 |
+| Cross-validation folds | 5 |
+| CV random state | 42 |
+| Holdout random state | 11 |
+
+The selected predictors are flipper length,
+bill length, bill depth, species and sex.
+
+#### Selection Evidence
+
+The model was selected using training-pool
+cross-validation results.
+
+| Evaluation Metric | Value |
+|---|---:|
+| Mean validation R² | 0.8466699111 |
+| R² standard deviation | 0.0474276268 |
+| Mean validation MAE (g) | 237.6775936315 |
+| MAE standard deviation (g) | 28.1488969462 |
+
+The selection follows the predefined mean MAE
+criterion rather than a practically meaningful
+predictive advantage over ordinary linear regression.
+
+#### Configuration Artifact
+
+The machine-readable model specification is stored in:
+
+`output/final_model_config.json`
+
+The artifact records:
+
+- Model parameters and selected predictors.
+- Required preprocessing configuration.
+- Cross-validation settings and evaluation metrics.
+- Model selection justification.
+- Source dataset and partition fingerprints.
+- Supporting experimental artifact checksums.
+
+The configuration was frozen before final held-out
+evaluation.
+
+#### Integrity and Reproducibility
+
+The SHA-256 fingerprint of the frozen configuration is:
+
+`54f6da63da610d217ae2823c48cf0b8fcaac211de7298c0ae7e3cd3851ad8c8d`
+
+The configuration-freezing script verifies the training
+partition, checks the supporting selection evidence
+and refuses to overwrite a conflicting configuration.
+
+Repeated execution verified the existing configuration
+with an identical SHA-256 checksum.
+
+#### Execution
+
+From the repository root, with the Python virtual
+environment activated:
+
+```bash
+python projects/03-first-model/freeze_model_configuration.py
+```
+
+#### Evaluation Boundary
+
+The reserved test CSV was not accessed during
+configuration freezing.
+
+Its fingerprint was obtained from the existing
+partition manifest.
+
+The reserved partition provides a held-out evaluation
+within the Session 11 experimental methodology.
+However, the original dataset has been explored
+during earlier coursework and does not constitute
+an independent external validation dataset.
+
+Final held-out evaluation remains pending.
