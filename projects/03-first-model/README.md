@@ -1573,3 +1573,142 @@ during earlier coursework and does not constitute
 an independent external validation dataset.
 
 Final held-out evaluation remains pending.
+
+### Controlled Final Evaluation Pipeline
+
+#### Objective
+
+Implement a controlled and reproducible evaluation
+pipeline for the frozen Ridge regression model.
+
+The final evaluator separates configuration and
+training-data validation from actual held-out
+test evaluation.
+
+#### Implementation
+
+The evaluation pipeline is implemented in:
+
+`final_evaluation.py`
+
+The implementation provides two explicit modes:
+
+- `--preflight`: verify configuration, selection
+  evidence and training partition integrity without
+  accessing the held-out test CSV.
+- `--evaluate`: execute the controlled final
+  held-out evaluation.
+
+The evaluator fits the frozen preprocessing
+pipeline and Ridge model exclusively on the
+training partition.
+
+The held-out partition is subsequently verified
+against its recorded SHA-256 fingerprint.
+
+Training and testing row identifiers are checked
+for overlap before prediction.
+
+A single held-out prediction operation supplies
+the final performance metrics and residual
+diagnostic artifacts.
+
+#### Evaluation Receipt
+
+An evaluation receipt is created immediately
+before opening the reserved test partition.
+
+The receipt records the model configuration
+fingerprint, partition information, evaluation
+status and generated artifact fingerprints.
+
+An existing evaluation receipt or final result
+artifact prevents automatic repeated evaluation.
+
+An interrupted evaluation retains its started
+receipt for investigation.
+
+This mechanism is an application-level safeguard
+against accidental repetition rather than an
+absolute restriction on deliberate dataset access.
+
+#### Automated Synthetic-Data Validation
+
+The automated test suite is implemented in:
+
+`test_final_evaluation.py`
+
+Synthetic training and testing partitions contain
+24 and 6 observations respectively.
+
+Temporary directories isolate synthetic evaluation
+artifacts from the actual project outputs.
+
+The test suite verifies:
+
+- Regression metric calculations.
+- Prediction dimensions and finite-value validation.
+- Partition fingerprint validation.
+- Training and testing row separation.
+- Partition size validation.
+- Training-only model fitting.
+- Single prediction-pass behaviour.
+- Diagnostic artifact generation.
+- Evaluation receipt and checksum integrity.
+- Prevention of repeated evaluation.
+- Retention of incomplete evaluation receipts.
+- Frozen configuration integrity.
+- Conflicting configuration overwrite protection.
+- Preflight isolation from final evaluation.
+
+#### Automated Test Results
+
+| Metric | Result |
+|---|---:|
+| Automated tests executed | 16 |
+| Tests passed | 16 |
+| Failures | 0 |
+| Errors | 0 |
+| Pass rate | 100% |
+| Observed execution time | 0.886 seconds |
+
+All tests completed successfully before the
+actual held-out test evaluation.
+
+The original frozen configuration checksum
+remained unchanged.
+
+No actual final evaluation metrics or prediction
+artifacts were generated during synthetic testing.
+
+#### Reproducibility
+
+From the repository root, with the Python virtual
+environment activated:
+
+```bash
+python projects/03-first-model/test_final_evaluation.py
+```
+
+The automated tests use synthetic data and do not
+require access to the reserved test CSV.
+
+Before the first final evaluation, preflight checks
+can be executed using:
+
+```bash
+python projects/03-first-model/final_evaluation.py --preflight
+```
+
+Final held-out evaluation is a separate operation
+performed only after the frozen configuration
+and evaluator have been reviewed and validated.
+
+#### Engineering Outcome
+
+The implementation demonstrates controlled model
+evaluation, integrity verification, failure
+handling, reproducible testing and protection
+against accidental repeated test evaluation.
+
+Final held-out evaluation remains pending.
