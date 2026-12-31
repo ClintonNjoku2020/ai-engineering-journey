@@ -1712,3 +1712,269 @@ handling, reproducible testing and protection
 against accidental repeated test evaluation.
 
 Final held-out evaluation remains pending.
+
+### Final Held-Out Model Evaluation
+
+#### Evaluation Status
+
+The controlled final held-out evaluation was completed
+successfully on 31 December 2026.
+
+The model configuration was frozen in commit
+`f5c8cf2` before final evaluation.
+
+The evaluation implementation and its synthetic-data
+test suite were committed in `c2419dd` before the
+reserved test partition was accessed for prediction.
+
+The frozen Ridge regression model was fitted on
+all 266 training observations and evaluated on
+67 reserved test observations.
+
+No model selection decisions were made using
+the final held-out results.
+
+#### Final Model Performance
+
+| Metric | Cross-Validation Mean | Held-Out Result |
+|---|---:|---:|
+| R² | 0.8467 | 0.8905 |
+| MAE (g) | 237.68 | 234.53 |
+| RMSE (g) | Not measured in Task E | 290.48 |
+
+The final held-out R² was approximately 0.0438
+higher than the mean cross-validation R².
+
+The held-out MAE was approximately 3.15 grams
+lower than the mean cross-validation MAE,
+representing an improvement of approximately 1.32%.
+
+These results indicate that the model maintained
+its predictive performance on the reserved partition.
+
+However, differences between cross-validation
+and held-out performance may reflect sampling
+variability.
+
+They do not establish superior performance on
+independent external datasets.
+
+#### Final Residual Statistics
+
+Residuals were defined as actual body mass minus
+predicted body mass.
+
+| Statistic | Result |
+|---|---:|
+| Observations | 67 |
+| Mean residual (g) | -73.20 |
+| Residual standard deviation (g) | 281.11 |
+| Minimum residual (g) | -675.75 |
+| Maximum residual (g) | 547.72 |
+| MAE (g) | 234.53 |
+| RMSE (g) | 290.48 |
+
+The negative mean residual indicates an average
+overprediction of approximately 73.20 grams
+within the held-out sample.
+
+Individual prediction errors remain substantially
+larger than the mean signed error.
+
+#### Actual Versus Predicted Body Mass
+
+![Final actual versus predicted body mass](output/final_actual_vs_predicted.png)
+
+The observations generally follow the diagonal
+perfect-prediction line, consistent with the
+relatively high held-out R².
+
+Several lower- and middle-mass observations
+fall below the diagonal, indicating overprediction.
+
+Some higher-mass observations fall above the
+diagonal, indicating underprediction.
+
+The plot demonstrates strong overall predictive
+agreement while revealing individual prediction errors.
+
+#### Residuals Versus Predicted Body Mass
+
+![Final residuals versus predicted body mass](output/final_residuals_vs_predicted.png)
+
+Residuals are distributed on both sides of zero,
+although negative residuals are prominent in
+the lower and middle predicted-mass ranges.
+
+Substantial positive and negative residuals are
+also present at higher predicted masses.
+
+These patterns suggest possible variation in
+prediction error across the predicted-mass range.
+
+Visual inspection alone does not establish
+heteroscedasticity or a definitive nonlinear
+relationship.
+
+#### Residual Distribution
+
+![Final prediction residual distribution](output/final_residual_histogram.png)
+
+The residual histogram extends in both positive
+and negative directions.
+
+Its highest-frequency interval is located on
+the negative side of zero, consistent with the
+observed negative mean residual.
+
+The distribution therefore reflects a tendency
+towards overprediction in the held-out sample.
+
+Normality was not formally established.
+
+#### Three Worst Predictions
+
+| Source Row ID | Species | Sex | Actual (g) | Predicted (g) | Residual (g) |
+|---:|---|---|---:|---:|---:|
+| 189 | Chinstrap | Female | 2700.00 | 3375.75 | -675.75 |
+| 103 | Adelie | Female | 2925.00 | 3565.12 | -640.12 |
+| 262 | Gentoo | Male | 4750.00 | 5300.76 | -550.76 |
+
+All three worst predictions were overpredictions.
+
+The observations represent three different
+penguin species, demonstrating that large
+individual prediction errors were not restricted
+to a single species.
+
+#### Group-Level Residual Analysis
+
+##### Performance by Species
+
+| Species | Observations | Mean Residual (g) | MAE (g) |
+|---|---:|---:|---:|
+| Adelie | 23 | -94.26 | 222.37 |
+| Chinstrap | 15 | -214.93 | 284.02 |
+| Gentoo | 29 | 16.81 | 218.58 |
+
+Chinstrap observations exhibited the highest
+species-level MAE and the largest average
+overprediction.
+
+Gentoo observations exhibited the lowest
+species-level MAE and relatively small
+mean signed error.
+
+##### Performance by Sex
+
+| Sex | Observations | Mean Residual (g) | MAE (g) |
+|---|---:|---:|---:|
+| Female | 29 | -84.19 | 203.58 |
+| Male | 38 | -64.81 | 258.15 |
+
+The observed MAE for male penguins was
+approximately 26.8% higher than for female
+penguins.
+
+These group-level findings are descriptive
+and do not establish statistically significant
+differences or causal relationships.
+
+The relatively small group sizes limit broader
+conclusions.
+
+#### Final Evaluation Artifacts
+
+The controlled evaluator generated:
+
+- `output/final_evaluation_metrics.json`
+- `output/final_evaluation_receipt.json`
+- `output/final_predictions.csv`
+- `output/final_residual_summary.csv`
+- `output/final_worst_predictions.csv`
+- `output/final_group_residuals.csv`
+- `output/final_actual_vs_predicted.png`
+- `output/final_residuals_vs_predicted.png`
+- `output/final_residual_histogram.png`
+
+The previously frozen configuration is retained in:
+
+`output/final_model_config.json`
+
+#### Independent Artifact Verification
+
+The saved evaluation evidence can be verified using:
+
+`verify_final_evaluation.py`
+
+The verification procedure checks:
+
+- Frozen configuration and evaluation receipt consistency.
+- SHA-256 checksums of all eight recorded result artifacts.
+- Prediction count and row identifier uniqueness.
+- Separation of prediction row IDs from training row IDs.
+- Residual and absolute error calculations.
+- Independently recalculated R², MAE and RMSE.
+- Residual summary statistics.
+- Identification of the three worst predictions.
+- Group-level residual statistics.
+
+All artifact verification checks passed.
+
+The verifier does not fit a model, generate new
+predictions or reopen the reserved test CSV.
+
+The original test partition fingerprint is
+verified against the recorded manifest and receipt,
+rather than recalculated from the reserved CSV
+during artifact verification.
+
+From the repository root, with the Python virtual
+environment activated:
+
+```bash
+python projects/03-first-model/verify_final_evaluation.py
+```
+
+The final evaluation should not be automatically
+repeated for routine verification.
+
+#### Model Limitations
+
+The final evaluation identifies the following
+limitations:
+
+- Average overprediction within the held-out sample.
+- Substantial individual prediction errors.
+- Descriptive differences in group-level accuracy.
+- Possible variation in residual behaviour across
+  predicted body mass ranges.
+- A relatively small dataset and test partition.
+- Exclusion of nine observations with missing sex values.
+- Previous exploratory use of the original dataset
+  during earlier coursework.
+- No independent external validation dataset.
+
+Future investigations could explore model calibration,
+nonlinear relationships, alternative estimators and
+group-specific prediction performance.
+
+Such investigations would require an appropriately
+separated evaluation protocol and should not be
+used to retrospectively optimise the frozen model
+against these held-out results.
+
+#### Final Engineering Conclusion
+
+Session 11 demonstrates a complete model evaluation
+workflow covering split instability, leakage-safe
+cross-validation, residual diagnostics, feature
+ablation, regularisation, configuration freezing,
+synthetic-data testing and controlled final evaluation.
+
+The selected Ridge regression model achieved a
+held-out R² of 0.8905 and MAE of 234.53 grams.
+
+The final model and its limitations have been
+documented without adjusting the selected
+configuration in response to held-out performance.
