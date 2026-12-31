@@ -1978,3 +1978,145 @@ held-out R² of 0.8905 and MAE of 234.53 grams.
 The final model and its limitations have been
 documented without adjusting the selected
 configuration in response to held-out performance.
+
+### Full Regression Validation
+
+#### Objective
+
+Verify that Session 11 evaluation capabilities
+operate correctly without introducing regressions
+into previously validated engineering projects.
+
+#### Additional Session 11 Component Tests
+
+The component regression suite is implemented in:
+
+`test_evaluation_components.py`
+
+The suite contains 32 automated tests covering:
+
+- Evaluation partition schema and row validation.
+- Training partition and manifest integrity.
+- Predictor allowlist enforcement.
+- Target leakage prevention.
+- Deterministic cross-validation.
+- Fold overlap and coverage protection.
+- Training-only feature scaling.
+- Unknown categorical value handling.
+- Independent fold metric comparisons.
+- Residual calculations and prediction ranking.
+- Out-of-fold prediction alignment.
+- Group-level residual statistics.
+- Feature ablation consistency.
+- Ridge estimator configurations.
+- Regularisation comparison consistency.
+- Random-split experiment reproducibility.
+
+Synthetic fixtures and temporary directories are
+used to isolate the additional component tests
+from the actual evaluation partitions.
+
+All 32 tests passed during initial execution and
+subsequent regression validation.
+
+#### Session 11 Automated Test Coverage
+
+| Test Suite | Tests Passed |
+|---|---:|
+| Final evaluation pipeline | 16 |
+| Evaluation components | 32 |
+| Total Session 11 automated tests | 48 |
+
+#### Cumulative Project Regression Results
+
+The full regression validation was completed
+successfully on 31 December 2026.
+
+| Project | Test File | Tests Passed |
+|---|---|---:|
+| 01 - Data exploration | test_clean.py | 3 scenarios |
+| 02 - Data pipeline | test_pipeline.py | 6 |
+| 02 - API integration | test_fetch.py | 42 |
+| 02 - Feature engineering | test_features.py | 30 |
+| 03 - Supervised learning | test_model.py | 18 |
+| 03 - Final evaluation | test_final_evaluation.py | 16 |
+| 03 - Evaluation components | test_evaluation_components.py | 32 |
+
+The cumulative validation comprises:
+
+- 144 counted automated regression tests.
+- Three additional data-cleaning test scenarios.
+- Seven successfully executed test suites.
+- A combined total of 147 tests and scenarios.
+
+Repeated executions of the same tests are not
+counted as additional distinct tests.
+
+All seven test scripts returned exit status 0.
+
+#### Regression Reproducibility
+
+With the repository Python virtual environment
+activated, execute the test files from their
+respective project directories.
+
+Project 01:
+
+```bash
+cd ~/ai-engineering/projects/01-data-exploration
+python test_clean.py
+```
+
+Project 02:
+
+```bash
+cd ~/ai-engineering/projects/02-pipeline
+python test_pipeline.py
+python test_fetch.py
+python test_features.py
+```
+
+Project 03:
+
+```bash
+cd ~/ai-engineering/projects/03-first-model
+python test_model.py
+python test_final_evaluation.py
+python test_evaluation_components.py
+```
+
+#### Post-Regression Evaluation Integrity
+
+Following regression execution, the final
+evaluation evidence was verified using:
+
+```bash
+cd ~/ai-engineering
+python projects/03-first-model/verify_final_evaluation.py
+```
+
+All final evaluation artifact checks passed.
+
+The frozen configuration fingerprint remained
+unchanged, and no unintended tracked-file
+modifications were detected.
+
+The final held-out evaluation was not repeated.
+
+Artifact verification, experimental reproducibility,
+visual inspection and Git quality checks are recorded
+separately from the automated regression test count.
+
+#### Engineering Outcome
+
+Session 11 adds 48 automated tests to the
+existing project regression coverage.
+
+The cumulative validation provides evidence of
+functional correctness, reproducibility, leakage
+protection, controlled evaluation and compatibility
+with previously implemented project capabilities.
+
+Successful regression testing does not establish
+the absence of all possible implementation defects
+or guarantee generalisation to external datasets.
