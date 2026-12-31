@@ -1254,3 +1254,218 @@ of potentially redundant predictors.
 
 The selected feature configuration will be used for
 Ridge regularisation experiments in Task E.
+
+### Task E — Ridge Regularisation
+
+#### Objective
+
+Investigate whether L2 regularisation improves regression
+generalisation and predictive stability relative to
+Ordinary Least Squares (OLS).
+
+#### Experimental Configuration
+
+- Training observations: 266.
+- Reserved test observations: 67.
+- Cross-validation: five-fold KFold.
+- CV random state: 42.
+- Target: `body_mass_g`.
+- Selected raw predictors: 5.
+- Encoded predictor columns: 8.
+- Ridge alpha values: 0.1, 1.0, 10.0 and 100.0.
+
+The M4 feature configuration selected in Task D was
+retained throughout the regularisation experiments.
+
+Categorical encoding and standardisation were fitted
+exclusively within each cross-validation training fold.
+
+Six model configurations were evaluated, generating
+30 fold-level evaluation records.
+
+#### Regularisation Results
+
+| Model | Algorithm | Alpha | Scaled | Mean R² | R² SD | Mean MAE (g) | MAE SD (g) |
+|---|---|---:|---|---:|---:|---:|---:|
+| OLS | Linear Regression | N/A | No | 0.8464 | 0.0477 | 237.70 | 28.76 |
+| OLS-S | Linear Regression | N/A | Yes | 0.8464 | 0.0477 | 237.70 | 28.76 |
+| R1 | Ridge | 0.1 | Yes | 0.8464 | 0.0477 | 237.70 | 28.69 |
+| R2 | Ridge | 1.0 | Yes | 0.8467 | 0.0474 | 237.68 | 28.15 |
+| R3 | Ridge | 10.0 | Yes | 0.8468 | 0.0461 | 238.28 | 24.97 |
+| R4 | Ridge | 100.0 | Yes | 0.8256 | 0.0398 | 256.35 | 14.14 |
+
+The original OLS configuration reproduced the Task B
+fold-level reference results.
+
+All configurations used identical cross-validation
+partitions and the same predictor configuration.
+
+#### Effect of Feature Scaling
+
+The scaled OLS configuration served as an experimental
+control to distinguish the effect of standardisation
+from the effect of Ridge regularisation.
+
+Both OLS configurations produced equivalent mean and
+fold-level metrics to the reported numerical precision.
+
+Standardisation alone did not improve validation
+performance in this experiment.
+
+#### Changes Relative to Original OLS
+
+| Model | Change in Mean R² | Change in Mean MAE (g) |
+|---|---:|---:|
+| OLS-S | 0.0000 | 0.00 |
+| R1 | +0.0000 | -0.00 |
+| R2 | +0.0003 | -0.02 |
+| R3 | +0.0005 | +0.58 |
+| R4 | -0.0208 | +18.65 |
+
+Positive changes in R² and negative changes in MAE
+indicate improvements.
+
+Ridge with alpha 1.0 achieved the lowest mean validation
+MAE of approximately 237.68 grams.
+
+Ridge with alpha 10.0 achieved the highest mean
+validation R² but produced a slightly higher MAE.
+
+The exact mean MAE improvement for alpha 1.0 relative
+to OLS was approximately 0.02066 grams, representing
+a relative improvement of approximately 0.0087%.
+
+This difference is practically negligible and does not
+establish statistically significant superiority.
+
+#### Fold-Level Performance
+
+Ridge with alpha 1.0 improved MAE in validation
+Folds 2 and 5 but produced slightly higher MAE
+in Folds 1, 3 and 4.
+
+Consequently, the improvement in overall mean MAE
+was not consistent across all validation folds.
+
+Ridge with alpha 100.0 produced higher MAE than
+ordinary linear regression in every validation fold.
+
+This result is consistent with excessive regularisation.
+
+However, training performance was not separately
+evaluated in this experiment, so underfitting was
+not conclusively established.
+
+#### Regularisation and Predictive Stability
+
+Increasing alpha reduced the standard deviation of
+validation MAE across the evaluated configurations.
+
+However, lower variability did not necessarily
+correspond to better predictive accuracy.
+
+Alpha 100.0 produced the lowest MAE standard deviation
+of 14.14 grams but the highest mean MAE of 256.35 grams.
+
+Model selection must therefore consider both expected
+prediction error and variability.
+
+#### Feature Count and Regularisation Requirements
+
+The training pool contains 266 observations and eight
+encoded predictor columns.
+
+Each cross-validation training fold contains
+212 or 213 observations, corresponding to approximately
+26.5 training observations per encoded predictor.
+
+The relatively modest dimensionality limits the need
+for aggressive regularisation, although sample count
+alone cannot establish the absence of overfitting.
+
+Moderate correlations between physical measurements
+and linear dependencies introduced by full one-hot
+encoding provide reasonable motivations for evaluating
+Ridge regularisation.
+
+Ridge applies an L2 penalty to regression coefficients,
+which can improve coefficient stability and control
+model complexity.
+
+Coefficient shrinkage was not measured separately
+in this experiment.
+
+The observed cross-validation results indicate that
+strong regularisation is not beneficial for the
+selected feature configuration.
+
+#### Model Selection Decision
+
+Mean cross-validation MAE was established as the
+primary model selection criterion before evaluating
+the regularisation results.
+
+Mean R² served as a secondary criterion, with simpler
+models preferred when performance was numerically
+equivalent.
+
+Ridge Regression with alpha 1.0 was selected as the
+candidate for final held-out evaluation.
+
+Selected configuration:
+
+- Model identifier: R2.
+- Algorithm: Ridge Regression.
+- Alpha: 1.0.
+- Numerical predictors:
+  - `flipper_length_mm`
+  - `bill_length_mm`
+  - `bill_depth_mm`
+- Categorical predictors:
+  - `species`
+  - `sex`
+- Categorical preprocessing: OneHotEncoder.
+- Feature scaling: StandardScaler.
+- Total encoded predictor columns: 8.
+- Mean validation R²: 0.8467.
+- Mean validation MAE: 237.68 grams.
+
+The selection reflects the predefined evaluation
+criterion rather than a practically meaningful
+advantage over ordinary linear regression.
+
+All model selection decisions were based on the
+training partition and its cross-validation results.
+
+#### Generated Artifacts
+
+- `output/ridge_comparison.csv`
+- `output/ridge_fold_scores.csv`
+
+#### Reproducibility
+
+From the repository root, with the Python virtual
+environment activated:
+
+```bash
+python projects/03-first-model/regularization_experiment.py
+```
+
+#### Engineering Outcome
+
+Task E demonstrates controlled hyperparameter
+comparison, leakage-safe feature scaling,
+regularisation analysis and evidence-based model
+selection.
+
+The experiment establishes that weak regularisation
+provides negligible predictive improvement, while
+strong regularisation reduces predictive performance
+for this dataset.
+
+The reserved test partition was not accessed during
+the regularisation experiments.
+
+Final held-out evaluation remains pending until
+the selected model configuration has been formally
+frozen.
