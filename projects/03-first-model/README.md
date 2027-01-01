@@ -3,18 +3,54 @@
 ## Project Overview
 
 This project implements a supervised machine learning
-workflow for predicting penguin body mass using physical
-measurements and selected engineered features from the
-Palmer Penguins dataset.
+and model evaluation workflow for predicting penguin
+body mass using the Palmer Penguins dataset.
 
-It was developed as part of Session 10 of my AI Engineering
-Training and Internship Programme, building on the reusable
-data pipeline and feature engineering capabilities implemented
-in Sessions 7–9.
+Session 10 established the regression modelling workflow,
+including leakage prevention, baseline comparison,
+overfitting investigation and feature contribution analysis.
 
-The emphasis is on reproducible model development, leakage
-prevention, baseline evaluation, overfitting diagnosis and
-evidence-based feature selection.
+Session 11 extended the project with cross-validation,
+residual diagnostics, feature ablation, Ridge regularisation,
+configuration freezing and controlled held-out evaluation.
+
+Both sessions build on the reusable data pipeline and
+feature engineering capabilities implemented in Sessions 7–9.
+
+### Current Evaluation Status
+
+The Session 11 final held-out evaluation was completed
+on 31 December 2026.
+
+The selected Ridge regression model with alpha 1.0
+achieved the following results:
+
+| Metric | Result |
+|---|---:|
+| Training observations | 266 |
+| Held-out observations | 67 |
+| Mean cross-validation R² | 0.8467 |
+| Mean cross-validation MAE | 237.68 g |
+| Held-out R² | 0.8905 |
+| Held-out MAE | 234.53 g |
+| Held-out RMSE | 290.48 g |
+
+The model was selected using training-pool cross-validation
+before final held-out evaluation.
+
+These results provide evidence of performance on the
+reserved partition, not independent external validation.
+
+### Documentation Scope
+
+The sections before Session 11 preserve the original
+Session 10 implementation, results, predictor eligibility
+decisions and experimental limitations.
+
+Session 11 introduces an extended predictor specification
+and a separate evaluation methodology. Its results and
+final model selection are documented in the subsequent
+Session 11 section.
 
 ## Project Objectives
 
@@ -52,8 +88,9 @@ The dataset contains nine missing observations in both the
 original sex column and its derived binary representation,
 is_male.
 
-These variables are excluded from the current modelling
-experiments.
+These variables were excluded from the original Session 10
+modelling experiments. Session 11 separately evaluates sex
+and species under an extended predictor specification.
 
 ## Problem Definition
 
@@ -473,7 +510,7 @@ It does not yet provide a deployed prediction API, a
 persisted model artefact, prediction uncertainty estimates
 or production monitoring.
 
-## Automated Testing
+## Session 10 Automated Testing
 
 The project includes 18 automated tests covering:
 
@@ -507,17 +544,41 @@ performance on future datasets.
 
 ## Project Structure
 
-    03-first-model/
-    ├── train_model.py
-    ├── baseline_evaluation.py
-    ├── overfitting_experiment.py
-    ├── feature_comparison.py
-    ├── test_model.py
-    ├── requirements.txt
-    └── README.md
+```text
+03-first-model/
+├── README.md
+├── requirements.txt
+├── .gitignore
+├── train_model.py
+├── baseline_evaluation.py
+├── overfitting_experiment.py
+├── feature_comparison.py
+├── split_instability.py
+├── evaluation_utils.py
+├── prepare_evaluation_data.py
+├── cross_validation.py
+├── residual_diagnostics.py
+├── feature_ablation.py
+├── bill_measurement_diagnostics.py
+├── regularization_experiment.py
+├── freeze_model_configuration.py
+├── final_evaluation.py
+├── verify_final_evaluation.py
+├── test_model.py
+├── test_final_evaluation.py
+├── test_evaluation_components.py
+└── output/
+```
 
-The engineered dataset is reused directly from the preceding
-pipeline project, avoiding duplication of source data.
+The engineered dataset is reused directly from
+the preceding pipeline project.
+
+The output directory contains the experimental results,
+diagnostic visualisations, partition manifest, frozen
+configuration and final evaluation evidence.
+
+The local `.evaluation_data/` directory is generated
+during evaluation data preparation and excluded from Git.
 
 ## Development Environment
 
@@ -527,13 +588,14 @@ pipeline project, avoiding duplication of source data.
 | NumPy | 2.5.3 |
 | Pandas | 3.0.6 |
 | Scikit-learn | 1.9.1 |
+| Matplotlib | 3.11.2 |
 
 Development environment: WSL Ubuntu, VS Code and a Python
 virtual environment.
 
 Direct project dependencies are pinned in requirements.txt.
 
-## Reproducing the Experiments
+## Reproducing the Session 10 Experiments
 
 Run the following commands from the repository root.
 
@@ -576,7 +638,11 @@ python -m unittest discover \
 python -m pip check
 ```
 
-## Future Improvements
+## Session 10 Follow-Up — Historical Roadmap
+
+The following improvements were identified at the end
+of Session 10. Session 11 addresses several of these
+objectives through the experiments documented below.
 
 - Perform cross-validation on the training dataset.
 - Investigate residual distributions.
@@ -617,6 +683,68 @@ AI Engineering Training and Internship Programme
 Session 11 extends the Session 10 supervised learning project by
 investigating model generalisation, evaluation stability, residual
 behaviour, feature contribution and regularisation.
+
+### Reproducing the Completed Session 11 Project
+
+The following commands assume that the repository has
+been cloned, the Python virtual environment is activated,
+and the terminal is at the repository root.
+
+The verified Python version is 3.14.4.
+
+Install the pinned project dependencies:
+
+```bash
+python -m pip install -r projects/03-first-model/requirements.txt
+python -m pip check
+```
+
+Regenerate the local evaluation partitions from the
+committed engineered dataset:
+
+```bash
+python projects/03-first-model/prepare_evaluation_data.py
+```
+
+The preparation procedure recreates the local partitions
+and verifies their integrity against the existing manifest.
+
+Expected partition sizes:
+
+- Training: 266 observations.
+- Held-out test: 67 observations.
+
+Partition preparation is not final model evaluation.
+
+Verify the existing archived final evaluation:
+
+```bash
+python projects/03-first-model/verify_final_evaluation.py
+```
+
+The verifier checks the preserved evaluation artifacts
+without fitting the final model, generating new predictions
+or reopening the held-out test CSV.
+
+Execute the Session 11 synthetic-data regression tests:
+
+```bash
+python projects/03-first-model/test_final_evaluation.py
+python projects/03-first-model/test_evaluation_components.py
+```
+
+Expected results:
+
+- 16 final evaluation tests passed.
+- 32 evaluation component tests passed.
+- 48 Session 11 automated tests passed in total.
+
+The committed evaluation receipt records the completed
+final evaluation.
+
+Do not repeat final evaluation, modify the frozen model
+configuration or remove the receipt for routine verification
+of the archived results.
 
 ### Task A — Train-Test Split Instability
 
@@ -859,8 +987,9 @@ Task B establishes a reproducible cross-validation workflow,
 fold-safe preprocessing and a frozen holdout evaluation
 architecture for subsequent model development.
 
-The final held-out evaluation remains pending until the model
-configuration has been finalised.
+At the conclusion of Task B, final held-out evaluation
+had not yet been performed. The completed evaluation
+is documented later in this README.
 
 ### Task C — Residual Diagnostics
 
@@ -1034,8 +1163,9 @@ Task C establishes a reproducible residual diagnostic workflow
 that supports prediction-level traceability, outlier analysis,
 group-level evaluation and visual assessment of model limitations.
 
-Final held-out residual diagnostics remain pending until the
-model configuration has been finalised.
+At the conclusion of Task C, held-out residual diagnostics
+had not yet been performed. The final diagnostics are
+documented in the completed evaluation section.
 
 ### Task D — Feature Ablation and Redundancy Analysis
 
@@ -1224,6 +1354,13 @@ cross-validation results.
 
 The differences between some model configurations are small
 and do not establish statistically significant superiority.
+
+The extended predictor specification assumes that species
+and sex are independently known before body mass prediction.
+
+Their availability under real deployment conditions has not
+been independently established and must be verified before
+production use.
 
 #### Generated Artifacts
 
@@ -1466,9 +1603,9 @@ for this dataset.
 The reserved test partition was not accessed during
 the regularisation experiments.
 
-Final held-out evaluation remains pending until
-the selected model configuration has been formally
-frozen.
+At the conclusion of Task E, final held-out evaluation
+had not yet been performed. Configuration freezing
+and final evaluation are documented below.
 
 ### Final Model Configuration Freeze
 
@@ -1572,7 +1709,9 @@ However, the original dataset has been explored
 during earlier coursework and does not constitute
 an independent external validation dataset.
 
-Final held-out evaluation remains pending.
+At this development stage, final held-out evaluation
+had not yet been performed. The completed evaluation
+is documented in the subsequent section.
 
 ### Controlled Final Evaluation Pipeline
 
@@ -1711,7 +1850,9 @@ evaluation, integrity verification, failure
 handling, reproducible testing and protection
 against accidental repeated test evaluation.
 
-Final held-out evaluation remains pending.
+At this development stage, final held-out evaluation
+had not yet been performed. The completed evaluation
+is documented in the subsequent section.
 
 ### Final Held-Out Model Evaluation
 
@@ -1954,6 +2095,8 @@ limitations:
 - Previous exploratory use of the original dataset
   during earlier coursework.
 - No independent external validation dataset.
+- Independent availability of species and sex at prediction
+  time has not been established for production use.
 
 Future investigations could explore model calibration,
 nonlinear relationships, alternative estimators and
