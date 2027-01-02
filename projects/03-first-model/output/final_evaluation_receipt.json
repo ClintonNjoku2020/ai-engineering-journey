@@ -1,0 +1,18 @@
+{
+  "artifacts": {
+    "final_actual_vs_predicted.png": "33d9dce55fc30e68377fad4bf30f5675645f63e5c7dc9c81aac902384669925a",
+    "final_evaluation_metrics.json": "ccf70c6e96a9f32cb7ac75214ab1318ba9a781a29c3c220f580f50c68b275da1",
+    "final_group_residuals.csv": "bffd4bd74b7cf35a74313a78ab83d67bc6ee914d803a319ae1d85ff4bd6011d5",
+    "final_predictions.csv": "75567ecd1c3cc89d4a4ffdd9190c3ce3ba868838be8c7f3965915f32a79da7fe",
+    "final_residual_histogram.png": "db62e1121d2665df2ac01f745d6a9e195a94701b647dbd2f315318f6aede09c2",
+    "final_residual_summary.csv": "9c268f4bb7e31ec7ee1a0b5fb4f7096177d71c708f0e0e80099f9776ddb9f240",
+    "final_residuals_vs_predicted.png": "c0977978d9fd47ff7e4a84037b7a7f0079b4e164575ec5a46a75ca267d0c189b",
+    "final_worst_predictions.csv": "5b956ef1ab5aa30b6af674747465f7fc15fe34f33b24d579593ae4f17d2eaa45"
+  },
+  "configuration_sha256": "54f6da63da610d217ae2823c48cf0b8fcaac211de7298c0ae7e3cd3851ad8c8d",
+  "model_id": "R2",
+  "status": "completed",
+  "test_rows": 67,
+  "test_sha256": "39b21943de9fad5f624161ee1fa72565420b80168da267af8e66e714c0c02c41",
+  "training_rows": 266
+}

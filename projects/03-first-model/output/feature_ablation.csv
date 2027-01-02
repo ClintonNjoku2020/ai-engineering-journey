@@ -1,0 +1,6 @@
+model_id,feature_set,predictors,raw_columns,encoded_columns,mean_r2,std_r2,mean_mae_g,std_mae_g,delta_r2,delta_mae_g
+M1,Flipper only,flipper_length_mm,1,1,0.7422285062,0.0822583202,308.5447194522,20.2085432145,,
+M2,+ Bill measurements,flipper_length_mm|bill_length_mm|bill_depth_mm,3,3,0.7352281781,0.0747800725,311.3852738471,15.3532107833,-0.0070003281,2.8405543949
+M3,+ Species,flipper_length_mm|bill_length_mm|bill_depth_mm|species,4,6,0.8161083846,0.0611641750,258.3769139523,35.0351370178,0.0808802065,-53.0083598947
+M4,+ Sex,flipper_length_mm|bill_length_mm|bill_depth_mm|species|sex,5,8,0.8463623335,0.0476816826,237.6982535630,28.7583741122,0.0302539489,-20.6786603894
+M5,+ Island,flipper_length_mm|bill_length_mm|bill_depth_mm|species|sex|island,6,11,0.8445102562,0.0505908896,238.0281118175,30.4872397153,-0.0018520773,0.3298582545

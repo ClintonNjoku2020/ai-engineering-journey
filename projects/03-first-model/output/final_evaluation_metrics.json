@@ -1,0 +1,23 @@
+{
+  "algorithm": "Ridge",
+  "alpha": 1.0,
+  "configuration_sha256": "54f6da63da610d217ae2823c48cf0b8fcaac211de7298c0ae7e3cd3851ad8c8d",
+  "cross_validation_reference": {
+    "folds": 5,
+    "mean_mae_g": 237.6775936315,
+    "mean_r2": 0.8466699111,
+    "random_state": 42,
+    "shuffle": true,
+    "std_mae_g": 28.1488969462,
+    "std_r2": 0.0474276268
+  },
+  "encoded_columns": 8,
+  "held_out_metrics": {
+    "mae_g": 234.53113617385986,
+    "r2": 0.8904506720293802,
+    "rmse_g": 290.48442230805216
+  },
+  "model_id": "R2",
+  "test_rows": 67,
+  "training_rows": 266
+}

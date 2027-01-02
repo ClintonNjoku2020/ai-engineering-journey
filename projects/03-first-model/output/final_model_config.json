@@ -1,0 +1,55 @@
+{
+  "algorithm": "Ridge",
+  "alpha": 1.0,
+  "cross_validation": {
+    "folds": 5,
+    "mean_mae_g": 237.6775936315,
+    "mean_r2": 0.8466699111,
+    "random_state": 42,
+    "shuffle": true,
+    "std_mae_g": 28.1488969462,
+    "std_r2": 0.0474276268
+  },
+  "data_provenance": {
+    "holdout_random_state": 11,
+    "partition_manifest_sha256": "1e81ba7607b892ee088733a24366deca6e1447a7e72f6ab6df69c511611c8eb1",
+    "source_dataset": "projects/02-pipeline/output/penguins_engineered.csv",
+    "source_sha256": "760d8512175d01d1fec7ee04ed02358a54173bba9d00ade3a84dc7baf4482dbe",
+    "test_rows": 67,
+    "test_sha256": "39b21943de9fad5f624161ee1fa72565420b80168da267af8e66e714c0c02c41",
+    "test_size": 0.2,
+    "training_rows": 266,
+    "training_sha256": "d130a1b1b55845f9a049062cd51d1e5a3aba7d1a757cb94bb74ac27d35adfecf"
+  },
+  "encoded_columns": 8,
+  "features": [
+    "flipper_length_mm",
+    "bill_length_mm",
+    "bill_depth_mm",
+    "species",
+    "sex"
+  ],
+  "model_id": "R2",
+  "preprocessing": {
+    "categorical": "OneHotEncoder",
+    "handle_unknown": "ignore",
+    "numerical": "passthrough",
+    "scale_features": true,
+    "scaler": "StandardScaler"
+  },
+  "raw_columns": 5,
+  "schema_version": 1,
+  "selection": {
+    "delta_mae_vs_ols_g": -0.0206599315,
+    "delta_r2_vs_ols": 0.0003075776,
+    "justification": "Lowest mean cross-validation MAE among evaluated candidates. The improvement over OLS is practically negligible.",
+    "primary_metric": "mean_mae_g",
+    "secondary_metric": "mean_r2"
+  },
+  "selection_evidence": {
+    "ridge_comparison_sha256": "2814d817f2e89763d0109d4fde0d1e4f426ff1341499c5a49ed0c973d26d6df1",
+    "ridge_fold_scores_sha256": "2524d8bf106ec8674ab26a4ec2b77be361abc5951bc0ec1550df301110e1230f"
+  },
+  "session": 11,
+  "target": "body_mass_g"
+}

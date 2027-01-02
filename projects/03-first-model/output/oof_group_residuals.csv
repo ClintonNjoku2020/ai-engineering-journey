@@ -1,0 +1,6 @@
+group_feature,group_value,observations,mean_residual_g,mean_absolute_error_g
+species,Adelie,123,2.4031464261,240.3582179449
+species,Chinstrap,53,-5.1509183577,267.2726371569
+species,Gentoo,90,-5.5678708697,216.0399219432
+sex,FEMALE,136,-1.1993217142,209.1284865639
+sex,MALE,130,-2.4262483668,267.1663798364
